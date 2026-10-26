@@ -1,10 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { deleteList, getList, listEntries, renameList } from '@/db/lists-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
+import { EntryDetail } from '@/features/lists/entry-detail';
 import { formatEntrySummary } from '@/features/lists/format';
 import {
   AppText,
@@ -16,11 +17,15 @@ import {
   ListRow,
   ListSection,
   Screen,
+  SplitView,
+  useBreakpoint,
 } from '@/ui';
 
 export default function ListScreen() {
   const db = useDb();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const split = useBreakpoint() !== 'phone';
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
       const list = await getList(db, id);
@@ -59,9 +64,12 @@ export default function ListScreen() {
     router.back();
   }
 
-  return (
-    <Screen>
-      <Stack.Screen options={{ title: list.name }} />
+  // In the split view, fall back to the first entry if nothing (or a deleted one) is selected.
+  const shownId =
+    data.entries.find((entry) => entry.id === selectedId)?.id ?? data.entries[0]?.id ?? null;
+
+  const content = (
+    <>
       <ListSection
         title="Entries"
         emptyText="Nothing here yet. Add an entry, give it any fields you like, and new entries will start with the same fields."
@@ -77,7 +85,12 @@ export default function ListScreen() {
             subtitle={formatEntrySummary(entry) || undefined}
             detail={entry.roomName ?? undefined}
             divider
-            onPress={() => router.push({ pathname: '/entries/[id]', params: { id: entry.id } })}
+            selected={split && entry.id === shownId}
+            onPress={() =>
+              split
+                ? setSelectedId(entry.id)
+                : router.push({ pathname: '/entries/[id]', params: { id: entry.id } })
+            }
           />
         ))}
       </ListSection>
@@ -88,6 +101,39 @@ export default function ListScreen() {
       <View style={styles.actions}>
         <Button label="Delete list" variant="danger" onPress={remove} />
       </View>
+    </>
+  );
+
+  if (!split) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: list.name }} />
+        {content}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scroll={false} wide>
+      <Stack.Screen options={{ title: list.name }} />
+      <SplitView
+        list={content}
+        detail={
+          shownId === null ? (
+            <EmptyState title="No entry selected" message="Add an entry to see it here." />
+          ) : (
+            <EntryDetail
+              key={shownId}
+              id={shownId}
+              hideList
+              onDeleted={() => {
+                setSelectedId(null);
+                reload();
+              }}
+            />
+          )
+        }
+      />
     </Screen>
   );
 }

@@ -12,19 +12,22 @@ type Props = {
   onPress?: () => void;
   /** Draws a divider above the row; set for every row except the first in a group. */
   divider?: boolean;
+  /** Highlights the row, e.g. the item shown next to the list in a split view. */
+  selected?: boolean;
 };
 
-export function ListRow({ title, subtitle, detail, onPress, divider }: Props) {
+export function ListRow({ title, subtitle, detail, onPress, divider, selected }: Props) {
   const colors = useTheme();
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={selected ? { selected } : undefined}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-        pressed && { backgroundColor: colors.surfaceMuted },
+        (pressed || selected) && { backgroundColor: colors.surfaceMuted },
       ]}>
       <View style={styles.text}>
         <AppText numberOfLines={1}>{title}</AppText>

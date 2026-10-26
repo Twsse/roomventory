@@ -18,11 +18,11 @@
 - [x] Rooms: create, rename, delete
 - [x] Furniture: create, edit, delete with name, room, location detail, notes, tags
 - [x] Measurements (width/depth/height) using the unit setting
-- [~] Lists tab: your own lists (e.g. Tech, Lightbulbs, Shoes) whose entries hold free-form label/value fields; new entries start with the labels already used in that list
-- [~] Room page shows both its furniture and its list entries
-- [ ] Photos for furniture and list entries: take or pick, view, delete (native files; web stored in DB)
-- [ ] Search across furniture and list entries (name, notes, tags, location, field values); filter by room and list
-- [ ] Responsive list/detail on tablet and desktop
+- [x] Lists tab: your own lists (e.g. Tech, Lightbulbs, Shoes) whose entries hold free-form label/value fields; new entries start with the labels already used in that list
+- [x] Room page shows both its furniture and its list entries
+- [~] Photos for furniture and list entries: take or pick, view, delete (native files; web stored in DB)
+- [~] Search tab across furniture and list entries (name, notes, tags, location, field values); filter by room and list
+- [~] Responsive list/detail on tablet and desktop (Furniture tab and list pages)
 
 ## 3. Basic 2D room editor
 

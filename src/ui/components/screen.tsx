@@ -1,18 +1,53 @@
-import type { PropsWithChildren } from 'react';
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
+import { useContext, useRef, type PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { maxContentWidth, spacing } from '../theme';
+import { keyboardAwareScrollProps } from '../keyboard';
+import { maxContentWidth, maxSplitWidth, spacing } from '../theme';
+import { useKeyboardOverlap } from '../use-keyboard-overlap';
 import { useTheme } from '../use-theme';
 
-type Props = PropsWithChildren<{ scroll?: boolean }>;
+type Props = PropsWithChildren<{
+  scroll?: boolean;
+  /** Use the wider max width meant for side-by-side list/detail layouts. */
+  wide?: boolean;
+}>;
 
-/** Page container: themed background, centred column capped at maxContentWidth. */
-export function Screen({ children, scroll = true }: Props) {
+/**
+ * Page container: themed background, centred column capped at maxContentWidth.
+ *
+ * Keeps content clear of system UI on every platform: the bottom safe area (Android
+ * navigation bar, iPhone home indicator) on screens without a tab bar, and the on-screen
+ * keyboard, so the focused input and the buttons below it can always be reached.
+ */
+export function Screen({ children, scroll = true, wide }: Props) {
   const colors = useTheme();
-  const content = <View style={styles.content}>{children}</View>;
+  const insets = useSafeAreaInsets();
+  // Defined only inside the tab navigator, whose tab bar already sits above the safe area.
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const rootRef = useRef<View>(null);
+  const keyboardOverlap = useKeyboardOverlap(rootRef);
+
+  const padding = {
+    paddingBottom: spacing.md + (inTabs ? 0 : insets.bottom),
+    paddingLeft: spacing.md + insets.left,
+    paddingRight: spacing.md + insets.right,
+  };
+  const content = (
+    <View style={[styles.content, padding, wide && { maxWidth: maxSplitWidth }]}>{children}</View>
+  );
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{content}</ScrollView> : content}
+    <View
+      ref={rootRef}
+      style={[styles.root, { backgroundColor: colors.background, paddingBottom: keyboardOverlap }]}>
+      {scroll ? (
+        <ScrollView {...keyboardAwareScrollProps} contentContainerStyle={styles.scroll}>
+          {content}
+        </ScrollView>
+      ) : (
+        content
+      )}
     </View>
   );
 }
@@ -25,7 +60,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: maxContentWidth,
     alignSelf: 'center',
-    padding: spacing.md,
+    paddingTop: spacing.md,
     gap: spacing.md,
   },
 });

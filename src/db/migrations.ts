@@ -109,6 +109,17 @@ export const migrations: readonly string[] = [
   CREATE INDEX list_entries_list_id ON list_entries(list_id);
   CREATE INDEX list_entries_room_id ON list_entries(room_id);
   `,
+  // 3: photos on list entries (furniture photos use item_photos from v1)
+  `
+  CREATE TABLE list_entry_photos (
+    id INTEGER PRIMARY KEY NOT NULL,
+    entry_id INTEGER NOT NULL REFERENCES list_entries(id) ON DELETE CASCADE,
+    uri TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX list_entry_photos_entry_id ON list_entry_photos(entry_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

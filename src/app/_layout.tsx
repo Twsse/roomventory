@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DatabaseProvider } from '@/db/database-provider';
+import { PhotoCleanup } from '@/features/photos/photo-cleanup';
 import { SettingsProvider } from '@/features/settings/settings-context';
 import { palette } from '@/ui';
 
@@ -27,8 +28,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navigationTheme}>
         <DatabaseProvider>
+          <PhotoCleanup />
           <SettingsProvider>
-            <Stack>
+            {/* Back buttons show just the arrow, as on Android, not the previous route's name. */}
+            <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             </Stack>
           </SettingsProvider>

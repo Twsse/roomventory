@@ -22,6 +22,8 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
+        // Otherwise Android pushes the tab bar up above the keyboard, covering the page.
+        tabBarHideOnKeyboard: true,
       }}>
       <Tabs.Screen
         name="index"
@@ -29,6 +31,10 @@ export default function TabLayout() {
       />
       <Tabs.Screen name="lists" options={{ title: 'Lists', tabBarIcon: tabIcon('list-outline') }} />
       <Tabs.Screen name="rooms" options={{ title: 'Rooms', tabBarIcon: tabIcon('grid-outline') }} />
+      <Tabs.Screen
+        name="search"
+        options={{ title: 'Search', tabBarIcon: tabIcon('search-outline') }}
+      />
       <Tabs.Screen
         name="settings"
         options={{ title: 'Settings', tabBarIcon: tabIcon('settings-outline') }}

@@ -20,6 +20,7 @@ describe('migrate', () => {
         'layout_items',
         'layouts',
         'list_entries',
+        'list_entry_photos',
         'lists',
         'rooms',
         'settings',

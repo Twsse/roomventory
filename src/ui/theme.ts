@@ -63,6 +63,9 @@ export type TypographyVariant = keyof typeof typography;
 /** Content never stretches wider than this on large screens. */
 export const maxContentWidth = 960;
 
+/** Split list/detail screens get more room, since they show two columns. */
+export const maxSplitWidth = 1280;
+
 /** Width breakpoints shared by all layouts. */
 export const breakpoints = {
   tablet: 700,

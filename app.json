@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -42,6 +43,14 @@
         }
       ],
       "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Roomventory uses your photos so you can attach them to furniture and list entries.",
+          "cameraPermission": "Roomventory uses the camera so you can photograph furniture and list entries.",
+          "microphonePermission": false
+        }
+      ],
       "expo-sharing"
     ],
     "experiments": {
