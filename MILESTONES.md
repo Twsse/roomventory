@@ -15,9 +15,9 @@
 
 ## 2. Inventory and search
 
-- [ ] Rooms: create, rename, delete
-- [ ] Items: create, edit, delete with name, room, location detail, notes, tags
-- [ ] Measurements (width/depth/height) using the unit setting
+- [~] Rooms: create, rename, delete
+- [~] Items: create, edit, delete with name, room, location detail, notes, tags
+- [~] Measurements (width/depth/height) using the unit setting
 - [ ] Category-specific fields (shoes: size + system; lightbulbs: base, wattage, lumens, colour temperature, shape)
 - [ ] Photos: take or pick, view, delete (native files; web stored in DB)
 - [ ] Search across name, notes, tags, location and attributes; filter by category and room

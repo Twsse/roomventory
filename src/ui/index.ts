@@ -7,3 +7,7 @@ export * from './components/card';
 export * from './components/empty-state';
 export * from './components/screen';
 export * from './components/segmented-control';
+export * from './confirm';
+export * from './components/chip-select';
+export * from './components/list-row';
+export * from './components/text-field';

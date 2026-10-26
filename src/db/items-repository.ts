@@ -1,0 +1,127 @@
+import { parseTags, serializeTags } from '@/domain/tags';
+
+import type { Db } from './migrations';
+
+export type Item = {
+  id: number;
+  roomId: number | null;
+  roomName: string | null;
+  category: string;
+  name: string;
+  locationDetail: string;
+  notes: string;
+  tags: string[];
+  widthMm: number | null;
+  depthMm: number | null;
+  heightMm: number | null;
+};
+
+/** Everything the user can edit on an item. */
+export type ItemInput = {
+  roomId: number | null;
+  name: string;
+  locationDetail: string;
+  notes: string;
+  tags: string[];
+  widthMm: number | null;
+  depthMm: number | null;
+  heightMm: number | null;
+};
+
+type ItemRow = {
+  id: number;
+  room_id: number | null;
+  room_name: string | null;
+  category: string;
+  name: string;
+  location_detail: string;
+  notes: string;
+  tags: string;
+  width_mm: number | null;
+  depth_mm: number | null;
+  height_mm: number | null;
+};
+
+const SELECT_ITEMS = `
+  SELECT i.id, i.room_id, r.name AS room_name, i.category, i.name, i.location_detail,
+         i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm
+    FROM items i
+    LEFT JOIN rooms r ON r.id = i.room_id`;
+
+function toItem(row: ItemRow): Item {
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    roomName: row.room_name,
+    category: row.category,
+    name: row.name,
+    locationDetail: row.location_detail,
+    notes: row.notes,
+    tags: parseTags(row.tags),
+    widthMm: row.width_mm,
+    depthMm: row.depth_mm,
+    heightMm: row.height_mm,
+  };
+}
+
+function toParams(input: ItemInput) {
+  const name = input.name.trim();
+  if (name === '') throw new Error('Item name cannot be empty');
+  for (const mm of [input.widthMm, input.depthMm, input.heightMm]) {
+    if (mm !== null && (!Number.isInteger(mm) || mm < 0)) {
+      throw new Error('Measurements must be whole, non-negative millimetres');
+    }
+  }
+  return [
+    input.roomId,
+    name,
+    input.locationDetail.trim(),
+    input.notes.trim(),
+    serializeTags(input.tags),
+    input.widthMm,
+    input.depthMm,
+    input.heightMm,
+  ] as const;
+}
+
+export async function listItems(db: Db, filter: { roomId?: number } = {}): Promise<Item[]> {
+  const order = 'ORDER BY i.name COLLATE NOCASE, i.id';
+  const rows =
+    filter.roomId === undefined
+      ? await db.getAllAsync<ItemRow>(`${SELECT_ITEMS} ${order}`)
+      : await db.getAllAsync<ItemRow>(
+          `${SELECT_ITEMS} WHERE i.room_id = ? ${order}`,
+          filter.roomId,
+        );
+  return rows.map(toItem);
+}
+
+export async function getItem(db: Db, id: number): Promise<Item | null> {
+  const row = await db.getFirstAsync<ItemRow>(`${SELECT_ITEMS} WHERE i.id = ?`, id);
+  return row ? toItem(row) : null;
+}
+
+export async function createItem(db: Db, input: ItemInput): Promise<number> {
+  const result = await db.runAsync(
+    `INSERT INTO items (room_id, name, location_detail, notes, tags, width_mm, depth_mm, height_mm)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ...toParams(input),
+  );
+  return result.lastInsertRowId;
+}
+
+export async function updateItem(db: Db, id: number, input: ItemInput): Promise<void> {
+  await db.runAsync(
+    `UPDATE items
+        SET room_id = ?, name = ?, location_detail = ?, notes = ?, tags = ?,
+            width_mm = ?, depth_mm = ?, height_mm = ?,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE id = ?`,
+    ...toParams(input),
+    id,
+  );
+}
+
+export async function deleteItem(db: Db, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM items WHERE id = ?', id);
+}
