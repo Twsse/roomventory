@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
+import { listEntries } from '@/db/lists-repository';
 import { deleteRoom, getRoom, renameRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemSize } from '@/features/items/format';
@@ -14,10 +15,10 @@ import {
   Card,
   confirmDestructive,
   EmptyState,
+  InlineInput,
   ListRow,
+  ListSection,
   Screen,
-  spacing,
-  TextField,
 } from '@/ui';
 
 export default function RoomScreen() {
@@ -27,11 +28,14 @@ export default function RoomScreen() {
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
       const room = await getRoom(db, id);
-      return { room, items: room ? await listItems(db, { roomId: id }) : [] };
+      if (!room) return { room, items: [], entries: [] };
+      const [items, entries] = await Promise.all([
+        listItems(db, { roomId: id }),
+        listEntries(db, { roomId: id }),
+      ]);
+      return { room, items, entries };
     }, [db, id]),
   );
-  // null until the user edits the name, so the field shows the stored name.
-  const [draftName, setDraftName] = useState<string | null>(null);
 
   if (!data) return null;
   if (!data.room) {
@@ -44,20 +48,16 @@ export default function RoomScreen() {
   }
 
   const room = data.room;
-  const name = draftName ?? room.name;
-  const nameChanged = name.trim() !== '' && name.trim() !== room.name;
 
-  async function saveName() {
-    if (!nameChanged) return;
+  async function rename(name: string) {
     await renameRoom(db, room.id, name);
     await reload();
-    setDraftName(null);
   }
 
   async function remove() {
     const confirmed = await confirmDestructive(
       `Delete ${room.name}?`,
-      'Its layouts are deleted too. Items in this room are kept, without a room.',
+      'Its layouts are deleted too. Furniture and list entries in this room are kept, without a room.',
       'Delete',
     );
     if (!confirmed) return;
@@ -70,44 +70,40 @@ export default function RoomScreen() {
       <Stack.Screen options={{ title: room.name }} />
       <Card>
         <AppText variant="heading">Name</AppText>
-        <View style={styles.row}>
-          <TextField
-            containerStyle={styles.grow}
-            value={name}
-            onChangeText={setDraftName}
-            onSubmitEditing={saveName}
-          />
-          <Button label="Rename" onPress={saveName} disabled={!nameChanged} />
-        </View>
+        <InlineInput value={room.name} buttonLabel="Rename" onSubmit={rename} />
       </Card>
-      <Card style={styles.list}>
-        <View style={styles.listHeader}>
-          <AppText variant="heading">Items</AppText>
-          <Button
-            label="Add item"
-            variant="secondary"
-            onPress={() =>
-              router.push({ pathname: '/items/edit', params: { roomId: String(room.id) } })
-            }
+      <ListSection
+        title="Furniture"
+        emptyText="No furniture in this room yet."
+        action={{
+          label: 'Add furniture',
+          onPress: () =>
+            router.push({ pathname: '/items/edit', params: { roomId: String(room.id) } }),
+        }}>
+        {data.items.map((item) => (
+          <ListRow
+            key={item.id}
+            title={item.name}
+            subtitle={item.locationDetail || undefined}
+            detail={formatItemSize(item, settings.units) || undefined}
+            divider
+            onPress={() => router.push({ pathname: '/items/[id]', params: { id: item.id } })}
           />
-        </View>
-        {data.items.length === 0 ? (
-          <AppText muted style={styles.empty}>
-            No items in this room yet.
-          </AppText>
-        ) : (
-          data.items.map((item) => (
-            <ListRow
-              key={item.id}
-              title={item.name}
-              subtitle={item.locationDetail || undefined}
-              detail={formatItemSize(item, settings.units) || undefined}
-              divider
-              onPress={() => router.push({ pathname: '/items/[id]', params: { id: item.id } })}
-            />
-          ))
-        )}
-      </Card>
+        ))}
+      </ListSection>
+      <ListSection
+        title="From your lists"
+        emptyText="List entries placed in this room will show up here.">
+        {data.entries.map((entry) => (
+          <ListRow
+            key={entry.id}
+            title={entry.name}
+            subtitle={entry.listName}
+            divider
+            onPress={() => router.push({ pathname: '/entries/[id]', params: { id: entry.id } })}
+          />
+        ))}
+      </ListSection>
       <View style={styles.actions}>
         <Button label="Delete room" variant="danger" onPress={remove} />
       </View>
@@ -116,15 +112,5 @@ export default function RoomScreen() {
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  list: { padding: 0, gap: 0, overflow: 'hidden' },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.md,
-  },
-  empty: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   actions: { alignItems: 'flex-start' },
 });

@@ -102,8 +102,8 @@ export default function EditItemScreen() {
   if (id !== null && !original) {
     return (
       <Screen scroll={false}>
-        <Stack.Screen options={{ title: 'Edit item' }} />
-        <EmptyState title="Item not found" message="It may have been deleted." />
+        <Stack.Screen options={{ title: 'Edit furniture' }} />
+        <EmptyState title="Furniture not found" message="It may have been deleted." />
       </Screen>
     );
   }
@@ -111,7 +111,7 @@ export default function EditItemScreen() {
   const parsed = Object.fromEntries(
     dimensions.map(({ key }) => [key, readLength(lengths[key], original?.[key] ?? null, units)]),
   ) as Record<Dimension, { mm: number | null; valid: boolean }>;
-  const nameError = name.trim() === '' ? 'Give the item a name' : null;
+  const nameError = name.trim() === '' ? 'Give it a name' : null;
   const valid = !nameError && dimensions.every(({ key }) => parsed[key].valid);
   const lengthHint = units === 'metric' ? 'e.g. 80 or 80 cm' : `e.g. 32 or 2' 8"`;
 
@@ -151,11 +151,11 @@ export default function EditItemScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: id === null ? 'New item' : 'Edit item' }} />
+      <Stack.Screen options={{ title: id === null ? 'New furniture' : 'Edit furniture' }} />
       <Card>
         <TextField
           label="Name"
-          placeholder="e.g. Bookshelf"
+          placeholder="e.g. Sofa or Bookshelf"
           value={name}
           onChangeText={setName}
           error={showErrors ? nameError : null}
@@ -213,7 +213,7 @@ export default function EditItemScreen() {
       </Card>
       <View style={styles.actions}>
         <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
-        <Button label={id === null ? 'Add item' : 'Save'} onPress={save} disabled={saving} />
+        <Button label={id === null ? 'Add furniture' : 'Save'} onPress={save} disabled={saving} />
       </View>
     </Screen>
   );

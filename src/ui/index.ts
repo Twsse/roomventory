@@ -11,3 +11,7 @@ export * from './confirm';
 export * from './components/chip-select';
 export * from './components/list-row';
 export * from './components/text-field';
+export * from './components/icon-button';
+export * from './components/inline-input';
+export * from './components/labeled-value';
+export * from './components/list-section';

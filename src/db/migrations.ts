@@ -87,6 +87,28 @@ export const migrations: readonly string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 2: user-made lists (tech, lightbulbs, shoes…) with free-form fields per entry
+  `
+  CREATE TABLE lists (
+    id INTEGER PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE list_entries (
+    id INTEGER PRIMARY KEY NOT NULL,
+    list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    fields TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE INDEX list_entries_list_id ON list_entries(list_id);
+  CREATE INDEX list_entries_room_id ON list_entries(room_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

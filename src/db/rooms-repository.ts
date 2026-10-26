@@ -8,6 +8,7 @@ export type Room = {
   lengthMm: number | null;
 };
 
+/** `itemCount` counts both furniture and list entries in the room. */
 export type RoomSummary = Room & { itemCount: number };
 
 type RoomRow = {
@@ -37,7 +38,8 @@ function cleanName(name: string): string {
 export async function listRooms(db: Db): Promise<RoomSummary[]> {
   const rows = await db.getAllAsync<RoomRow & { item_count: number }>(
     `SELECT r.id, r.name, r.notes, r.width_mm, r.length_mm,
-            (SELECT COUNT(*) FROM items i WHERE i.room_id = r.id) AS item_count
+            (SELECT COUNT(*) FROM items i WHERE i.room_id = r.id) +
+            (SELECT COUNT(*) FROM list_entries e WHERE e.room_id = r.id) AS item_count
        FROM rooms r
       ORDER BY r.name COLLATE NOCASE, r.id`,
   );

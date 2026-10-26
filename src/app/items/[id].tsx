@@ -7,18 +7,16 @@ import { deleteItem, getItem } from '@/db/items-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemSize } from '@/features/items/format';
 import { useSettings } from '@/features/settings/settings-context';
-import { AppText, Button, Card, confirmDestructive, EmptyState, Screen, spacing } from '@/ui';
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.field}>
-      <AppText variant="label" muted>
-        {label}
-      </AppText>
-      <AppText>{value}</AppText>
-    </View>
-  );
-}
+import {
+  AppText,
+  Button,
+  Card,
+  confirmDestructive,
+  EmptyState,
+  LabeledValue as Field,
+  Screen,
+  spacing,
+} from '@/ui';
 
 export default function ItemScreen() {
   const db = useDb();
@@ -30,8 +28,8 @@ export default function ItemScreen() {
   if (item === null) {
     return (
       <Screen scroll={false}>
-        <Stack.Screen options={{ title: 'Item' }} />
-        <EmptyState title="Item not found" message="It may have been deleted." />
+        <Stack.Screen options={{ title: 'Furniture' }} />
+        <EmptyState title="Furniture not found" message="It may have been deleted." />
       </Screen>
     );
   }
@@ -73,6 +71,5 @@ export default function ItemScreen() {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 2 },
   actions: { flexDirection: 'row', gap: spacing.sm },
 });

@@ -1,37 +1,28 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { createRoom, listRooms } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
-import { Button, Card, EmptyState, ListRow, Screen, spacing, TextField } from '@/ui';
+import { Card, EmptyState, InlineInput, ListRow, Screen } from '@/ui';
 
 export default function RoomsScreen() {
   const db = useDb();
   const { data: rooms, reload } = useFocusQuery(useCallback(() => listRooms(db), [db]));
-  const [name, setName] = useState('');
 
-  async function addRoom() {
-    if (name.trim() === '') return;
+  async function addRoom(name: string) {
     await createRoom(db, name);
-    setName('');
     await reload();
   }
 
   return (
     <Screen>
-      <View style={styles.addRow}>
-        <TextField
-          containerStyle={styles.grow}
-          placeholder="New room, e.g. Living room"
-          value={name}
-          onChangeText={setName}
-          onSubmitEditing={addRoom}
-          returnKeyType="done"
-        />
-        <Button label="Add room" onPress={addRoom} disabled={name.trim() === ''} />
-      </View>
+      <InlineInput
+        placeholder="New room, e.g. Living room"
+        buttonLabel="Add room"
+        onSubmit={addRoom}
+      />
       {rooms?.length === 0 ? (
         <EmptyState title="No rooms yet" message="Add rooms to organise items and plan layouts." />
       ) : rooms ? (
@@ -52,7 +43,5 @@ export default function RoomsScreen() {
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
-  addRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   list: { padding: 0, gap: 0, overflow: 'hidden' },
 });

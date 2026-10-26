@@ -9,7 +9,7 @@ import { formatItemPlace, formatItemSize } from '@/features/items/format';
 import { useSettings } from '@/features/settings/settings-context';
 import { Button, Card, EmptyState, ListRow, Screen } from '@/ui';
 
-export default function InventoryScreen() {
+export default function FurnitureScreen() {
   const db = useDb();
   const { settings } = useSettings();
   const { data: items } = useFocusQuery(useCallback(() => listItems(db), [db]));
@@ -17,12 +17,12 @@ export default function InventoryScreen() {
   return (
     <Screen>
       <View style={styles.actions}>
-        <Button label="Add item" onPress={() => router.push('/items/edit')} />
+        <Button label="Add furniture" onPress={() => router.push('/items/edit')} />
       </View>
       {items?.length === 0 ? (
         <EmptyState
-          title="No items yet"
-          message="Your household items, measurements and photos will appear here."
+          title="No furniture yet"
+          message="Add your furniture with its measurements, so you can place it in room layouts later."
         />
       ) : items ? (
         <Card style={styles.list}>

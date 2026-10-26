@@ -13,14 +13,15 @@
 - [~] Settings: unit system persisted in SQLite
 - [~] `MILESTONES.md`
 
-## 2. Inventory and search
+## 2. Furniture, lists and search
 
-- [~] Rooms: create, rename, delete
-- [~] Items: create, edit, delete with name, room, location detail, notes, tags
-- [~] Measurements (width/depth/height) using the unit setting
-- [ ] Category-specific fields (shoes: size + system; lightbulbs: base, wattage, lumens, colour temperature, shape)
-- [ ] Photos: take or pick, view, delete (native files; web stored in DB)
-- [ ] Search across name, notes, tags, location and attributes; filter by category and room
+- [x] Rooms: create, rename, delete
+- [x] Furniture: create, edit, delete with name, room, location detail, notes, tags
+- [x] Measurements (width/depth/height) using the unit setting
+- [~] Lists tab: your own lists (e.g. Tech, Lightbulbs, Shoes) whose entries hold free-form label/value fields; new entries start with the labels already used in that list
+- [~] Room page shows both its furniture and its list entries
+- [ ] Photos for furniture and list entries: take or pick, view, delete (native files; web stored in DB)
+- [ ] Search across furniture and list entries (name, notes, tags, location, field values); filter by room and list
 - [ ] Responsive list/detail on tablet and desktop
 
 ## 3. Basic 2D room editor
@@ -35,10 +36,10 @@
 
 ## 4. Inventory ↔ planner
 
-- [ ] Add furniture from inventory into a layout
+- [ ] Add furniture from the Furniture tab into a layout
 - [ ] Item dimension changes update placed pieces
 - [ ] Item detail shows where it is placed (room / layout)
-- [ ] Save an ad-hoc piece to the inventory
+- [ ] Save an ad-hoc piece to Furniture
 
 ## 5. Collision checks, clearance warnings and styling
 
@@ -50,10 +51,10 @@
 
 ## 6. Reliability, backup/export and tests
 
-- [ ] JSON export/import (including photos), validated with zod
+- [ ] JSON export/import of furniture, lists and photos, validated with zod
 - [ ] Schema-version check on import
 - [ ] Error boundary and friendly error states
-- [ ] Repository tests for rooms, items, layouts
+- [ ] Repository tests for rooms, furniture, lists, layouts
 - [ ] Component tests for key forms
 - [ ] Optional: Maestro smoke flow
 

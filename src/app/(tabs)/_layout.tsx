@@ -25,8 +25,9 @@ export default function TabLayout() {
       }}>
       <Tabs.Screen
         name="index"
-        options={{ title: 'Inventory', tabBarIcon: tabIcon('file-tray-stacked-outline') }}
+        options={{ title: 'Furniture', tabBarIcon: tabIcon('bed-outline') }}
       />
+      <Tabs.Screen name="lists" options={{ title: 'Lists', tabBarIcon: tabIcon('list-outline') }} />
       <Tabs.Screen name="rooms" options={{ title: 'Rooms', tabBarIcon: tabIcon('grid-outline') }} />
       <Tabs.Screen
         name="settings"
