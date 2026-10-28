@@ -71,3 +71,25 @@ export async function renameRoom(db: Db, id: number, name: string): Promise<void
 export async function deleteRoom(db: Db, id: number): Promise<void> {
   await db.runAsync('DELETE FROM rooms WHERE id = ?', id);
 }
+
+/** Sets the floor size used by the planner; null clears a side. */
+export async function setRoomSize(
+  db: Db,
+  id: number,
+  widthMm: number | null,
+  lengthMm: number | null,
+): Promise<void> {
+  for (const mm of [widthMm, lengthMm]) {
+    if (mm !== null && (!Number.isInteger(mm) || mm <= 0)) {
+      throw new Error('Room size must be whole, positive millimetres');
+    }
+  }
+  await db.runAsync(
+    `UPDATE rooms SET width_mm = ?, length_mm = ?,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE id = ?`,
+    widthMm,
+    lengthMm,
+    id,
+  );
+}

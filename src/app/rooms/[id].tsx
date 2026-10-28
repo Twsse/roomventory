@@ -4,10 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
+import { createLayout, listLayouts } from '@/db/layouts-repository';
 import { listEntries } from '@/db/lists-repository';
-import { deleteRoom, getRoom, renameRoom } from '@/db/rooms-repository';
+import { deleteRoom, getRoom, renameRoom, setRoomSize } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemSize } from '@/features/items/format';
+import { RoomSizeForm } from '@/features/rooms/room-size-form';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
@@ -28,12 +30,13 @@ export default function RoomScreen() {
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
       const room = await getRoom(db, id);
-      if (!room) return { room, items: [], entries: [] };
-      const [items, entries] = await Promise.all([
+      if (!room) return { room, items: [], entries: [], layouts: [] };
+      const [items, entries, layouts] = await Promise.all([
         listItems(db, { roomId: id }),
         listEntries(db, { roomId: id }),
+        listLayouts(db, id),
       ]);
-      return { room, items, entries };
+      return { room, items, entries, layouts };
     }, [db, id]),
   );
 
@@ -48,10 +51,22 @@ export default function RoomScreen() {
   }
 
   const room = data.room;
+  const hasSize = room.widthMm !== null && room.lengthMm !== null;
+  const layoutCount = data.layouts.length;
 
   async function rename(name: string) {
     await renameRoom(db, room.id, name);
     await reload();
+  }
+
+  async function saveSize(widthMm: number | null, lengthMm: number | null) {
+    await setRoomSize(db, room.id, widthMm, lengthMm);
+    await reload();
+  }
+
+  async function addLayout() {
+    const layoutId = await createLayout(db, room.id, `Layout ${layoutCount + 1}`);
+    router.push({ pathname: '/layouts/[id]', params: { id: layoutId } });
   }
 
   async function remove() {
@@ -72,6 +87,25 @@ export default function RoomScreen() {
         <AppText variant="heading">Name</AppText>
         <InlineInput value={room.name} buttonLabel="Rename" onSubmit={rename} />
       </Card>
+      <RoomSizeForm room={room} onSave={saveSize} />
+      <ListSection
+        title="Layouts"
+        emptyText={
+          hasSize
+            ? 'Plan where furniture goes. Make several layouts to compare ideas.'
+            : 'Set the room size above to start planning layouts.'
+        }
+        action={hasSize ? { label: 'New layout', onPress: addLayout } : undefined}>
+        {data.layouts.map((layout) => (
+          <ListRow
+            key={layout.id}
+            title={layout.name}
+            detail={layout.pieceCount === 1 ? '1 piece' : `${layout.pieceCount} pieces`}
+            divider
+            onPress={() => router.push({ pathname: '/layouts/[id]', params: { id: layout.id } })}
+          />
+        ))}
+      </ListSection>
       <ListSection
         title="Furniture"
         emptyText="No furniture in this room yet."

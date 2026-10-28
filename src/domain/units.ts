@@ -58,3 +58,28 @@ export function parseLength(input: string, system: UnitSystem): number | null {
   const inches = Number(match[2] ?? 0);
   return Math.round(feet * MM_PER_FOOT + inches * MM_PER_INCH);
 }
+
+/** Text for a length input field: the formatted length, or '' when unknown. */
+export function lengthText(mm: number | null, system: UnitSystem): string {
+  return mm === null ? '' : formatLength(mm, system);
+}
+
+/**
+ * Reads a length input field. Empty text means null. Unchanged text keeps the stored value
+ * exactly, so saving without edits never shifts a measurement through display rounding.
+ */
+export function readLength(
+  text: string,
+  original: number | null,
+  system: UnitSystem,
+): { mm: number | null; valid: boolean } {
+  if (text.trim() === '') return { mm: null, valid: true };
+  if (text === lengthText(original, system)) return { mm: original, valid: true };
+  const mm = parseLength(text, system);
+  return { mm, valid: mm !== null };
+}
+
+/** Example input for length field hints. */
+export function lengthHint(system: UnitSystem): string {
+  return system === 'metric' ? 'e.g. 80 or 80 cm' : `e.g. 32 or 2' 8"`;
+}

@@ -1,0 +1,217 @@
+import type { Db } from './migrations';
+
+/** A furniture arrangement for one room; a room can have several to compare. */
+export type Layout = {
+  id: number;
+  roomId: number;
+  name: string;
+};
+
+export type LayoutSummary = Layout & { pieceCount: number };
+
+/** A piece placed in a layout. Positions are the piece's centre; see `src/domain/planner.ts`. */
+export type LayoutPiece = {
+  id: number;
+  layoutId: number;
+  /** The furniture item this piece stands for, or null for an ad-hoc piece. */
+  itemId: number | null;
+  label: string;
+  widthMm: number;
+  depthMm: number;
+  xMm: number;
+  yMm: number;
+  rotationDeg: number;
+};
+
+export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId'>;
+
+type LayoutRow = { id: number; room_id: number; name: string };
+
+type PieceRow = {
+  id: number;
+  layout_id: number;
+  item_id: number | null;
+  label: string;
+  width_mm: number;
+  depth_mm: number;
+  x_mm: number;
+  y_mm: number;
+  rotation_deg: number;
+};
+
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+function toLayout(row: LayoutRow): Layout {
+  return { id: row.id, roomId: row.room_id, name: row.name };
+}
+
+function toPiece(row: PieceRow): LayoutPiece {
+  return {
+    id: row.id,
+    layoutId: row.layout_id,
+    itemId: row.item_id,
+    label: row.label,
+    widthMm: row.width_mm,
+    depthMm: row.depth_mm,
+    xMm: row.x_mm,
+    yMm: row.y_mm,
+    rotationDeg: row.rotation_deg,
+  };
+}
+
+function cleanName(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed === '') throw new Error('Layout name cannot be empty');
+  return trimmed;
+}
+
+function toPieceParams(input: PieceInput) {
+  const label = input.label.trim();
+  if (label === '') throw new Error('Piece name cannot be empty');
+  for (const mm of [input.widthMm, input.depthMm]) {
+    if (!Number.isInteger(mm) || mm <= 0) {
+      throw new Error('Piece size must be whole, positive millimetres');
+    }
+  }
+  if (!Number.isInteger(input.xMm) || !Number.isInteger(input.yMm)) {
+    throw new Error('Piece position must be whole millimetres');
+  }
+  if (!Number.isFinite(input.rotationDeg)) throw new Error('Piece rotation must be a number');
+  return [
+    input.itemId,
+    label,
+    input.widthMm,
+    input.depthMm,
+    input.xMm,
+    input.yMm,
+    input.rotationDeg,
+  ] as const;
+}
+
+async function touchLayout(db: Db, layoutId: number): Promise<void> {
+  await db.runAsync(`UPDATE layouts SET updated_at = ${NOW} WHERE id = ?`, layoutId);
+}
+
+export async function listLayouts(db: Db, roomId: number): Promise<LayoutSummary[]> {
+  const rows = await db.getAllAsync<LayoutRow & { piece_count: number }>(
+    `SELECT l.id, l.room_id, l.name,
+            (SELECT COUNT(*) FROM layout_items p WHERE p.layout_id = l.id) AS piece_count
+       FROM layouts l
+      WHERE l.room_id = ?
+      ORDER BY l.name COLLATE NOCASE, l.id`,
+    roomId,
+  );
+  return rows.map((row) => ({ ...toLayout(row), pieceCount: row.piece_count }));
+}
+
+export async function getLayout(db: Db, id: number): Promise<Layout | null> {
+  const row = await db.getFirstAsync<LayoutRow>(
+    'SELECT id, room_id, name FROM layouts WHERE id = ?',
+    id,
+  );
+  return row ? toLayout(row) : null;
+}
+
+export async function createLayout(db: Db, roomId: number, name: string): Promise<number> {
+  const result = await db.runAsync(
+    'INSERT INTO layouts (room_id, name) VALUES (?, ?)',
+    roomId,
+    cleanName(name),
+  );
+  return result.lastInsertRowId;
+}
+
+export async function renameLayout(db: Db, id: number, name: string): Promise<void> {
+  await db.runAsync(
+    `UPDATE layouts SET name = ?, updated_at = ${NOW} WHERE id = ?`,
+    cleanName(name),
+    id,
+  );
+}
+
+/** Copies the layout and all its pieces as "<name> copy"; returns the new layout's id. */
+export async function duplicateLayout(db: Db, id: number): Promise<number> {
+  const layout = await getLayout(db, id);
+  if (!layout) throw new Error('Layout not found');
+  let newId = 0;
+  await db.withTransactionAsync(async () => {
+    newId = await createLayout(db, layout.roomId, `${layout.name} copy`);
+    await db.runAsync(
+      `INSERT INTO layout_items
+              (layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color)
+       SELECT ?, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
+         FROM layout_items
+        WHERE layout_id = ?
+        ORDER BY id`,
+      newId,
+      id,
+    );
+  });
+  return newId;
+}
+
+export async function deleteLayout(db: Db, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM layouts WHERE id = ?', id);
+}
+
+/** Pieces in drawing order: later pieces are drawn on top. */
+export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[]> {
+  const rows = await db.getAllAsync<PieceRow>(
+    `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg
+       FROM layout_items
+      WHERE layout_id = ?
+      ORDER BY id`,
+    layoutId,
+  );
+  return rows.map(toPiece);
+}
+
+export async function addPiece(db: Db, layoutId: number, input: PieceInput): Promise<number> {
+  const result = await db.runAsync(
+    `INSERT INTO layout_items
+            (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, layout_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ...toPieceParams(input),
+    layoutId,
+  );
+  await touchLayout(db, layoutId);
+  return result.lastInsertRowId;
+}
+
+export async function updatePiece(db: Db, piece: LayoutPiece): Promise<void> {
+  await db.runAsync(
+    `UPDATE layout_items
+        SET item_id = ?, label = ?, width_mm = ?, depth_mm = ?, x_mm = ?, y_mm = ?,
+            rotation_deg = ?
+      WHERE id = ?`,
+    ...toPieceParams(piece),
+    piece.id,
+  );
+  await touchLayout(db, piece.layoutId);
+}
+
+export async function deletePiece(db: Db, piece: LayoutPiece): Promise<void> {
+  await db.runAsync('DELETE FROM layout_items WHERE id = ?', piece.id);
+  await touchLayout(db, piece.layoutId);
+}
+
+export type LayoutWithPieces = Layout & { pieces: LayoutPiece[] };
+
+/** Every layout with its pieces, e.g. for drawing thumbnails. Two queries, grouped here. */
+export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces[]> {
+  const [layouts, pieces] = await Promise.all([
+    db.getAllAsync<LayoutRow>(
+      'SELECT id, room_id, name FROM layouts ORDER BY name COLLATE NOCASE, id',
+    ),
+    db.getAllAsync<PieceRow>(
+      `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg
+         FROM layout_items
+        ORDER BY id`,
+    ),
+  ]);
+  const byLayout = new Map<number, LayoutPiece[]>();
+  for (const piece of pieces.map(toPiece)) {
+    byLayout.set(piece.layoutId, [...(byLayout.get(piece.layoutId) ?? []), piece]);
+  }
+  return layouts.map((row) => ({ ...toLayout(row), pieces: byLayout.get(row.id) ?? [] }));
+}

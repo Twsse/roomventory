@@ -6,7 +6,7 @@ import { useDb } from '@/db/database-provider';
 import { createItem, getItem, updateItem, type Item } from '@/db/items-repository';
 import { listRooms, type RoomSummary } from '@/db/rooms-repository';
 import { parseTags } from '@/domain/tags';
-import { formatLength, parseLength, type UnitSystem } from '@/domain/units';
+import { lengthHint, lengthText, readLength } from '@/domain/units';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
@@ -27,21 +27,6 @@ const dimensions: { key: Dimension; label: string }[] = [
   { key: 'depthMm', label: 'Depth' },
   { key: 'heightMm', label: 'Height' },
 ];
-
-function lengthText(mm: number | null, units: UnitSystem): string {
-  return mm === null ? '' : formatLength(mm, units);
-}
-
-/**
- * Reads a length field. Unchanged text keeps the stored value exactly, so saving without
- * edits never shifts a measurement through display rounding.
- */
-function readLength(text: string, original: number | null, units: UnitSystem) {
-  if (text.trim() === '') return { mm: null, valid: true };
-  if (text === lengthText(original, units)) return { mm: original, valid: true };
-  const mm = parseLength(text, units);
-  return { mm, valid: mm !== null };
-}
 
 export default function EditItemScreen() {
   const db = useDb();
@@ -113,7 +98,6 @@ export default function EditItemScreen() {
   ) as Record<Dimension, { mm: number | null; valid: boolean }>;
   const nameError = name.trim() === '' ? 'Give it a name' : null;
   const valid = !nameError && dimensions.every(({ key }) => parsed[key].valid);
-  const lengthHint = units === 'metric' ? 'e.g. 80 or 80 cm' : `e.g. 32 or 2' 8"`;
 
   async function save() {
     if (!valid) {
@@ -199,7 +183,7 @@ export default function EditItemScreen() {
           ))}
         </View>
         <AppText variant="caption" muted>
-          Optional. {lengthHint}
+          Optional. {lengthHint(units)}
         </AppText>
       </Card>
       <Card>

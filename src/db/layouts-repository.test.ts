@@ -1,0 +1,153 @@
+/**
+ * @jest-environment node
+ */
+import {
+  addPiece,
+  createLayout,
+  deleteLayout,
+  deletePiece,
+  duplicateLayout,
+  getLayout,
+  listAllLayoutsWithPieces,
+  listLayouts,
+  listPieces,
+  renameLayout,
+  updatePiece,
+  type PieceInput,
+} from './layouts-repository';
+import { migrate } from './migrations';
+import { createRoom, deleteRoom, getRoom, setRoomSize } from './rooms-repository';
+import { createTestDb } from './testing/test-db';
+
+async function setup() {
+  const db = createTestDb();
+  await migrate(db);
+  const room = await createRoom(db, 'Living room');
+  return { db, room };
+}
+
+const sofa: PieceInput = {
+  itemId: null,
+  label: 'Sofa',
+  widthMm: 2000,
+  depthMm: 900,
+  xMm: 1500,
+  yMm: 600,
+  rotationDeg: 0,
+};
+
+describe('room size', () => {
+  it('stores and clears the size', async () => {
+    const { db, room } = await setup();
+    await setRoomSize(db, room, 3500, 4200);
+    expect(await getRoom(db, room)).toMatchObject({ widthMm: 3500, lengthMm: 4200 });
+    await setRoomSize(db, room, null, null);
+    expect(await getRoom(db, room)).toMatchObject({ widthMm: null, lengthMm: null });
+    db.close();
+  });
+
+  it('rejects zero and fractional sizes', async () => {
+    const { db, room } = await setup();
+    await expect(setRoomSize(db, room, 0, 4000)).rejects.toThrow(/positive/);
+    await expect(setRoomSize(db, room, 3000, 1.5)).rejects.toThrow(/positive/);
+    db.close();
+  });
+});
+
+describe('layouts repository', () => {
+  it('creates, renames and lists layouts with piece counts', async () => {
+    const { db, room } = await setup();
+    const a = await createLayout(db, room, ' Sofa by window ');
+    const b = await createLayout(db, room, 'b');
+    await addPiece(db, a, sofa);
+    await renameLayout(db, b, 'Alternative');
+
+    expect(await getLayout(db, a)).toEqual({ id: a, roomId: room, name: 'Sofa by window' });
+    expect((await listLayouts(db, room)).map((layout) => [layout.name, layout.pieceCount])).toEqual(
+      [
+        ['Alternative', 0],
+        ['Sofa by window', 1],
+      ],
+    );
+    await expect(renameLayout(db, a, ' ')).rejects.toThrow(/empty/);
+    db.close();
+  });
+
+  it('duplicates a layout with its pieces', async () => {
+    const { db, room } = await setup();
+    const original = await createLayout(db, room, 'Plan');
+    await addPiece(db, original, sofa);
+    await addPiece(db, original, { ...sofa, label: 'Table', rotationDeg: 15 });
+
+    const copy = await duplicateLayout(db, original);
+    expect((await getLayout(db, copy))?.name).toBe('Plan copy');
+    const strip = ({ id: _id, layoutId: _layoutId, ...rest }: { id: number; layoutId: number }) =>
+      rest;
+    expect((await listPieces(db, copy)).map(strip)).toEqual(
+      (await listPieces(db, original)).map(strip),
+    );
+    db.close();
+  });
+
+  it('adds, updates and deletes pieces', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    const id = await addPiece(db, layout, { ...sofa, label: ' Sofa ' });
+    const [piece] = await listPieces(db, layout);
+    expect(piece).toEqual({ ...sofa, id, layoutId: layout });
+
+    await updatePiece(db, { ...piece, xMm: 200, yMm: 300, rotationDeg: 90 });
+    expect((await listPieces(db, layout))[0]).toMatchObject({
+      xMm: 200,
+      yMm: 300,
+      rotationDeg: 90,
+    });
+
+    await deletePiece(db, piece);
+    expect(await listPieces(db, layout)).toEqual([]);
+    db.close();
+  });
+
+  it('validates pieces', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    await expect(addPiece(db, layout, { ...sofa, label: '' })).rejects.toThrow(/empty/);
+    await expect(addPiece(db, layout, { ...sofa, widthMm: 0 })).rejects.toThrow(/size/);
+    await expect(addPiece(db, layout, { ...sofa, xMm: 1.5 })).rejects.toThrow(/position/);
+    db.close();
+  });
+
+  it('deletes layouts with their pieces, also when the room goes', async () => {
+    const { db, room } = await setup();
+    const a = await createLayout(db, room, 'A');
+    const b = await createLayout(db, room, 'B');
+    await addPiece(db, a, sofa);
+    await addPiece(db, b, sofa);
+
+    await deleteLayout(db, a);
+    expect(await getLayout(db, a)).toBeNull();
+    expect(await listPieces(db, a)).toEqual([]);
+
+    await deleteRoom(db, room);
+    expect(await getLayout(db, b)).toBeNull();
+    expect(await listPieces(db, b)).toEqual([]);
+    db.close();
+  });
+
+  it('lists every layout with its pieces', async () => {
+    const { db, room } = await setup();
+    const other = await createRoom(db, 'Office');
+    const a = await createLayout(db, room, 'A');
+    const b = await createLayout(db, other, 'B');
+    await addPiece(db, a, sofa);
+    await addPiece(db, a, { ...sofa, label: 'Table' });
+
+    const all = await listAllLayoutsWithPieces(db);
+    expect(all.map((layout) => [layout.id, layout.roomId, layout.pieces.length])).toEqual([
+      [a, room, 2],
+      [b, other, 0],
+    ]);
+    expect(all[0].pieces.map((piece) => piece.label)).toEqual(['Sofa', 'Table']);
+    db.close();
+  });
+});

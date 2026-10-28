@@ -1,4 +1,4 @@
-import { formatDimensions, formatLength, parseLength } from './units';
+import { formatDimensions, formatLength, lengthText, parseLength, readLength } from './units';
 
 describe('formatLength', () => {
   it('formats metric as centimetres', () => {
@@ -49,5 +49,17 @@ describe('parseLength', () => {
 
   it('round-trips through formatting', () => {
     expect(parseLength(formatLength(1234, 'metric'), 'metric')).toBe(1234);
+  });
+});
+
+describe('readLength', () => {
+  it('treats empty as null and unchanged text as the stored value', () => {
+    expect(readLength(' ', 123, 'metric')).toEqual({ mm: null, valid: true });
+    expect(readLength(lengthText(1234, 'imperial'), 1234, 'imperial')).toEqual({
+      mm: 1234,
+      valid: true,
+    });
+    expect(readLength('80', 1234, 'metric')).toEqual({ mm: 800, valid: true });
+    expect(readLength('abc', null, 'metric')).toEqual({ mm: null, valid: false });
   });
 });

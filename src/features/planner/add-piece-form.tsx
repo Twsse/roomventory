@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { lengthHint, readLength, type UnitSystem } from '@/domain/units';
+import { AppText, Button, Card, spacing, TextField } from '@/ui';
+
+type Props = {
+  units: UnitSystem;
+  onAdd: (piece: { label: string; widthMm: number; depthMm: number }) => Promise<void>;
+};
+
+/** Adds an ad-hoc piece (not from the Furniture tab) by name and footprint. */
+export function AddPieceForm({ units, onAdd }: Props) {
+  const [label, setLabel] = useState('');
+  const [width, setWidth] = useState('');
+  const [depth, setDepth] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+
+  const parsedWidth = readLength(width, null, units);
+  const parsedDepth = readLength(depth, null, units);
+  const sizeError = (p: { mm: number | null; valid: boolean }) =>
+    showErrors && !p.mm ? 'Enter a size' : null;
+
+  async function add() {
+    if (label.trim() === '' || !parsedWidth.mm || !parsedDepth.mm) {
+      setShowErrors(true);
+      return;
+    }
+    await onAdd({ label: label.trim(), widthMm: parsedWidth.mm, depthMm: parsedDepth.mm });
+    setLabel('');
+    setWidth('');
+    setDepth('');
+    setShowErrors(false);
+  }
+
+  return (
+    <Card>
+      <AppText variant="heading">Add a one-off piece</AppText>
+      <TextField
+        label="Name"
+        placeholder="e.g. Sofa"
+        value={label}
+        onChangeText={setLabel}
+        error={showErrors && label.trim() === '' ? 'Give it a name' : null}
+      />
+      <View style={styles.row}>
+        <TextField
+          containerStyle={styles.grow}
+          label="Width"
+          value={width}
+          onChangeText={setWidth}
+          error={sizeError(parsedWidth)}
+          keyboardType="numbers-and-punctuation"
+        />
+        <TextField
+          containerStyle={styles.grow}
+          label="Depth"
+          value={depth}
+          onChangeText={setDepth}
+          error={sizeError(parsedDepth)}
+          keyboardType="numbers-and-punctuation"
+        />
+      </View>
+      <View style={styles.footer}>
+        <AppText variant="caption" muted style={styles.grow}>
+          {lengthHint(units)}
+        </AppText>
+        <Button label="Add to layout" onPress={add} />
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  grow: { flex: 1 },
+});

@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 
-import { useTheme } from '@/ui';
+import { IconButton, spacing, useTheme } from '@/ui';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -15,6 +15,20 @@ function tabIcon(name: IconName) {
   return TabIcon;
 }
 
+/** Search and Settings live in every tab's header, keeping the tab bar to the core features. */
+function HeaderActions() {
+  return (
+    <View style={styles.headerActions}>
+      <IconButton icon="search-outline" label="Search" onPress={() => router.push('/search')} />
+      <IconButton
+        icon="settings-outline"
+        label="Settings"
+        onPress={() => router.push('/settings')}
+      />
+    </View>
+  );
+}
+
 export default function TabLayout() {
   const colors = useTheme();
   return (
@@ -24,21 +38,21 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         // Otherwise Android pushes the tab bar up above the keyboard, covering the page.
         tabBarHideOnKeyboard: true,
+        headerRight: HeaderActions,
       }}>
       <Tabs.Screen
         name="index"
         options={{ title: 'Furniture', tabBarIcon: tabIcon('bed-outline') }}
       />
+      <Tabs.Screen
+        name="planner"
+        options={{ title: 'Planner', tabBarIcon: tabIcon('grid-outline') }}
+      />
       <Tabs.Screen name="lists" options={{ title: 'Lists', tabBarIcon: tabIcon('list-outline') }} />
-      <Tabs.Screen name="rooms" options={{ title: 'Rooms', tabBarIcon: tabIcon('grid-outline') }} />
-      <Tabs.Screen
-        name="search"
-        options={{ title: 'Search', tabBarIcon: tabIcon('search-outline') }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{ title: 'Settings', tabBarIcon: tabIcon('settings-outline') }}
-      />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  headerActions: { flexDirection: 'row', marginRight: spacing.sm },
+});

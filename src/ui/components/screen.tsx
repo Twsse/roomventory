@@ -1,6 +1,6 @@
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useContext, useRef, type PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { keyboardAwareScrollProps } from '../keyboard';
@@ -26,7 +26,7 @@ export function Screen({ children, scroll = true, wide }: Props) {
   const insets = useSafeAreaInsets();
   // Defined only inside the tab navigator, whose tab bar already sits above the safe area.
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
-  const rootRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
   const keyboardOverlap = useKeyboardOverlap(rootRef);
 
   const padding = {

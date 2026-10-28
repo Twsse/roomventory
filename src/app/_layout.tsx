@@ -33,6 +33,8 @@ export default function RootLayout() {
             {/* Back buttons show just the arrow, as on Android, not the previous route's name. */}
             <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="search" options={{ title: 'Search' }} />
+              <Stack.Screen name="settings" options={{ title: 'Settings' }} />
             </Stack>
           </SettingsProvider>
         </DatabaseProvider>

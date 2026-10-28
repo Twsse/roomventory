@@ -4,14 +4,14 @@
 
 ## 1. Project foundation and architecture
 
-- [~] Expo + TypeScript scaffold (expo-router, iOS/Android/web)
-- [~] Tooling: ESLint, Prettier, `tsc`, Jest (jest-expo)
-- [~] Theme tokens (colours, spacing, typography, breakpoints) and base UI components
-- [~] Tab navigation: Inventory, Rooms, Settings
-- [~] SQLite setup (web WASM config included), migration runner and initial schema
-- [~] Units module (mm storage, metric/imperial format + parse) with tests
-- [~] Settings: unit system persisted in SQLite
-- [~] `MILESTONES.md`
+- [x] Expo + TypeScript scaffold (expo-router, iOS/Android/web)
+- [x] Tooling: ESLint, Prettier, `tsc`, Jest (jest-expo)
+- [x] Theme tokens (colours, spacing, typography, breakpoints) and base UI components
+- [x] Tab navigation: Inventory, Rooms, Settings
+- [x] SQLite setup (web WASM config included), migration runner and initial schema
+- [x] Units module (mm storage, metric/imperial format + parse) with tests
+- [x] Settings: unit system persisted in SQLite
+- [x] `MILESTONES.md`
 
 ## 2. Furniture, lists and search
 
@@ -20,23 +20,24 @@
 - [x] Measurements (width/depth/height) using the unit setting
 - [x] Lists tab: your own lists (e.g. Tech, Lightbulbs, Shoes) whose entries hold free-form label/value fields; new entries start with the labels already used in that list
 - [x] Room page shows both its furniture and its list entries
-- [~] Photos for furniture and list entries: take or pick, view, delete (native files; web stored in DB)
-- [~] Search tab across furniture and list entries (name, notes, tags, location, field values); filter by room and list
-- [~] Responsive list/detail on tablet and desktop (Furniture tab and list pages)
+- [x] Photos for furniture and list entries: take or pick, view, delete (native files; web stored in DB)
+- [x] Search tab across furniture and list entries (name, notes, tags, location, field values); filter by room and list
+- [x] Responsive list/detail on tablet and desktop (Furniture tab and list pages)
 
 ## 3. Basic 2D room editor
 
-- [ ] Room dimensions (length × width)
-- [ ] Layouts per room: create, rename, duplicate, delete
-- [ ] Scaled top-down canvas with grid (react-native-svg)
-- [ ] Add ad-hoc furniture with real dimensions
-- [ ] Drag to move, rotate (±90° / ±15°), exact numeric position/rotation
-- [ ] Grid snapping and auto-save
-- [ ] Editor layout: bottom panel on phone, side panel on tablet/desktop
+- [x] Room dimensions (length × width)
+- [x] Layouts per room: create, rename, duplicate, delete
+- [x] Scaled top-down canvas with grid (react-native-svg)
+- [x] Add ad-hoc furniture with real dimensions
+- [x] Drag to move, rotate (±90° / ±15°), exact numeric position/rotation
+- [x] Grid snapping and auto-save
+- [x] Editor layout: bottom panel on phone, side panel on tablet/desktop
+- [x] Navigation: Furniture / Planner / Lists tabs, Search and Settings as header icons; Planner tab shows rooms with layout thumbnails
 
 ## 4. Inventory ↔ planner
 
-- [ ] Add furniture from the Furniture tab into a layout
+- [x] Add furniture from the Furniture tab into a layout ("Not placed yet" tray in the editor)
 - [ ] Item dimension changes update placed pieces
 - [ ] Item detail shows where it is placed (room / layout)
 - [ ] Save an ad-hoc piece to Furniture

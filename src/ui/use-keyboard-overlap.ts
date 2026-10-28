@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { Keyboard, Platform, type KeyboardEvent, type View } from 'react-native';
+import { Keyboard, Platform, type KeyboardEvent, type ViewInstance } from 'react-native';
 
 /**
  * How many pixels of `ref`'s view the on-screen keyboard covers, or 0 when it is closed.
@@ -9,7 +9,7 @@ import { Keyboard, Platform, type KeyboardEvent, type View } from 'react-native'
  * bars. iOS is handled natively by the scroll view (see keyboard.ts), and web browsers
  * handle the keyboard themselves, so this stays 0 there.
  */
-export function useKeyboardOverlap(ref: RefObject<View | null>): number {
+export function useKeyboardOverlap(ref: RefObject<ViewInstance | null>): number {
   const [overlap, setOverlap] = useState(0);
 
   useEffect(() => {
