@@ -42,15 +42,35 @@
 - [x] Item detail shows where it is placed (room / layout)
 - [x] Save an ad-hoc piece to Furniture
 
-## 5. Collision checks, clearance warnings and styling
+## 5. Collision checks, clearance warnings and room features
 
 - [ ] Geometry module (rotated rectangles, SAT overlap, in-bounds, clearance) with tests
-- [ ] Overlap and out-of-room warnings (red), clearance warnings (amber)
+- [ ] Walls drawn with thickness; doors (with swing arc) and windows placed on walls
+- [ ] Overlap and out-of-room warnings (red), clearance warnings (amber), incl. door swing
 - [ ] "Doesn't fit in this room" check when adding furniture
 - [ ] Warnings panel and configurable clearance distance
-- [ ] Visual polish and dark mode review
 
-## 6. Reliability, backup/export and tests
+## 6. Visual identity
+
+- [ ] Richer palette in `theme.ts`: warm neutrals plus a few interior-style accents (light and dark)
+- [ ] Room colours, shown on room cards, furniture rows and in the planner
+- [ ] List icons and colours, so the Lists tab reads as collections
+- [ ] Photo thumbnails on furniture/entry rows, category icon fallback, optional photo grid
+- [ ] Display font for titles (expo-font), system font for body text
+- [ ] Softer depth: card shadows, larger radii, more spacing between sections
+- [ ] Subtle motion with Reanimated (press feedback, list fade-in, panel transitions)
+- [ ] Friendlier empty states with icons or simple illustrations
+- [ ] Dark mode review
+
+## 7. Planner visuals
+
+- [ ] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
+- [ ] Top-down furniture symbols (bed, sofa, table with chairs, desk…), chosen per item, rectangle fallback
+- [ ] Dimension lines to the nearest walls while dragging
+- [ ] Floor texture per room (wood, tile, carpet)
+- [ ] Pinch to zoom and pan on the canvas
+
+## 8. Reliability, backup/export and tests
 
 - [ ] JSON export/import of furniture, lists and photos, validated with zod
 - [ ] Schema-version check on import
@@ -59,9 +79,15 @@
 - [ ] Component tests for key forms
 - [ ] Optional: Maestro smoke flow
 
-## 7. Portfolio polish and documentation
+## 9. Portfolio polish and documentation
 
 - [ ] README: features, screenshots/GIF, architecture, run instructions
 - [ ] `docs/ARCHITECTURE.md`
 - [ ] App icon and splash screen
-- [ ] Empty states and accessibility pass
+- [ ] Accessibility pass
+
+## Later ideas
+
+- Non-rectangular rooms (L-shapes)
+- Pieces drawn with the item's photo
+- Simple 3D preview of a layout
