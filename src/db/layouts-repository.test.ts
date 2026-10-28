@@ -9,12 +9,15 @@ import {
   duplicateLayout,
   getLayout,
   listAllLayoutsWithPieces,
+  listItemPlacements,
   listLayouts,
   listPieces,
   renameLayout,
+  savePieceAsItem,
   updatePiece,
   type PieceInput,
 } from './layouts-repository';
+import { createItem, deleteItem, getItem, updateItem, type ItemInput } from './items-repository';
 import { migrate } from './migrations';
 import { createRoom, deleteRoom, getRoom, setRoomSize } from './rooms-repository';
 import { createTestDb } from './testing/test-db';
@@ -148,6 +151,76 @@ describe('layouts repository', () => {
       [b, other, 0],
     ]);
     expect(all[0].pieces.map((piece) => piece.label)).toEqual(['Sofa', 'Table']);
+    db.close();
+  });
+});
+
+describe('furniture in layouts', () => {
+  const desk: ItemInput = {
+    roomId: null,
+    name: 'Desk',
+    locationDetail: '',
+    notes: '',
+    tags: [],
+    widthMm: 1200,
+    depthMm: 600,
+    heightMm: 750,
+  };
+
+  it('updates placed pieces when the item changes', async () => {
+    const { db, room } = await setup();
+    const item = await createItem(db, desk);
+    const layout = await createLayout(db, room, 'Plan');
+    await addPiece(db, layout, { ...sofa, itemId: item, label: 'Desk', widthMm: 1200 });
+    await addPiece(db, layout, sofa);
+
+    await updateItem(db, item, { ...desk, name: 'Standing desk', widthMm: 1400 });
+    const [placed, other] = await listPieces(db, layout);
+    expect(placed).toMatchObject({ label: 'Standing desk', widthMm: 1400, depthMm: 600 });
+    expect(other).toMatchObject({ label: 'Sofa', widthMm: 2000 });
+
+    // An unknown size keeps the piece's last known size.
+    await updateItem(db, item, { ...desk, widthMm: null, depthMm: 0 });
+    expect((await listPieces(db, layout))[0]).toMatchObject({ widthMm: 1400, depthMm: 600 });
+    db.close();
+  });
+
+  it('lists where an item is placed, once per layout', async () => {
+    const { db, room } = await setup();
+    const office = await createRoom(db, 'Office');
+    const item = await createItem(db, desk);
+    const a = await createLayout(db, office, 'Work');
+    const b = await createLayout(db, room, 'Reading corner');
+    await addPiece(db, a, { ...sofa, itemId: item });
+    await addPiece(db, a, { ...sofa, itemId: item });
+    await addPiece(db, b, { ...sofa, itemId: item });
+
+    expect(await listItemPlacements(db, item)).toEqual([
+      { layoutId: b, layoutName: 'Reading corner', roomId: room, roomName: 'Living room' },
+      { layoutId: a, layoutName: 'Work', roomId: office, roomName: 'Office' },
+    ]);
+
+    await deleteItem(db, item);
+    expect(await listItemPlacements(db, item)).toEqual([]);
+    expect((await listPieces(db, a)).map((piece) => piece.itemId)).toEqual([null, null]);
+    db.close();
+  });
+
+  it('saves a one-off piece as furniture and links it', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    await addPiece(db, layout, sofa);
+    const [piece] = await listPieces(db, layout);
+
+    const item = await savePieceAsItem(db, piece, room);
+    expect(await getItem(db, item)).toMatchObject({
+      name: 'Sofa',
+      roomId: room,
+      widthMm: 2000,
+      depthMm: 900,
+      heightMm: null,
+    });
+    expect((await listPieces(db, layout))[0].itemId).toBe(item);
     db.close();
   });
 });

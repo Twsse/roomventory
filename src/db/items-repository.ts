@@ -110,18 +110,36 @@ export async function createItem(db: Db, input: ItemInput): Promise<number> {
   return result.lastInsertRowId;
 }
 
+/**
+ * Saves the item and copies its name and footprint to the pieces placed from it, so
+ * layouts follow the furniture. An unknown width or depth leaves the pieces' size alone.
+ */
 export async function updateItem(db: Db, id: number, input: ItemInput): Promise<void> {
-  await db.runAsync(
-    `UPDATE items
-        SET room_id = ?, name = ?, location_detail = ?, notes = ?, tags = ?,
-            width_mm = ?, depth_mm = ?, height_mm = ?,
-            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-      WHERE id = ?`,
-    ...toParams(input),
-    id,
-  );
+  const params = toParams(input);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE items
+          SET room_id = ?, name = ?, location_detail = ?, notes = ?, tags = ?,
+              width_mm = ?, depth_mm = ?, height_mm = ?,
+              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?`,
+      ...params,
+      id,
+    );
+    await db.runAsync(
+      `UPDATE layout_items
+          SET label = ?, width_mm = COALESCE(NULLIF(?, 0), width_mm),
+              depth_mm = COALESCE(NULLIF(?, 0), depth_mm)
+        WHERE item_id = ?`,
+      params[1],
+      input.widthMm,
+      input.depthMm,
+      id,
+    );
+  });
 }
 
+/** Deletes the item. Pieces placed from it stay in their layouts as one-off pieces. */
 export async function deleteItem(db: Db, id: number): Promise<void> {
   await db.runAsync('DELETE FROM items WHERE id = ?', id);
 }

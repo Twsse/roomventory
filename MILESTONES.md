@@ -38,9 +38,9 @@
 ## 4. Inventory ↔ planner
 
 - [x] Add furniture from the Furniture tab into a layout ("Not placed yet" tray in the editor)
-- [ ] Item dimension changes update placed pieces
-- [ ] Item detail shows where it is placed (room / layout)
-- [ ] Save an ad-hoc piece to Furniture
+- [x] Item dimension changes update placed pieces
+- [x] Item detail shows where it is placed (room / layout)
+- [x] Save an ad-hoc piece to Furniture
 
 ## 5. Collision checks, clearance warnings and styling
 

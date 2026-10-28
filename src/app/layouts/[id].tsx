@@ -1,9 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
-import { listItems, type Item } from '@/db/items-repository';
+import { listItems } from '@/db/items-repository';
 import {
   addPiece,
   deleteLayout,
@@ -12,6 +12,7 @@ import {
   getLayout,
   listPieces,
   renameLayout,
+  savePieceAsItem,
   updatePiece,
   type Layout,
   type LayoutPiece,
@@ -55,26 +56,31 @@ export default function LayoutEditorScreen() {
   const [pieces, setPieces] = useState<LayoutPiece[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [snap, setSnap] = useState<'on' | 'off'>('on');
-  // Reloaded on focus, so sizes added on the furniture screen show up on return.
-  const { data: items } = useFocusQuery(useCallback(() => listItems(db), [db]));
+  // Everything reloads on focus, so furniture edited elsewhere (names, sizes) shows on return.
+  const { data: items, reload: reloadItems } = useFocusQuery(
+    useCallback(() => listItems(db), [db]),
+  );
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const layout = await getLayout(db, id);
-      const room = layout ? await getRoom(db, layout.roomId) : null;
-      const loadedPieces = layout ? await listPieces(db, id) : [];
-      if (!active) return;
-      const size =
-        room?.widthMm && room.lengthMm ? { widthMm: room.widthMm, lengthMm: room.lengthMm } : null;
-      setData({ layout, roomName: room?.name ?? '', size });
-      setPieces(loadedPieces);
-      setSelectedId(null);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [db, id]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const layout = await getLayout(db, id);
+        const room = layout ? await getRoom(db, layout.roomId) : null;
+        const loadedPieces = layout ? await listPieces(db, id) : [];
+        if (!active) return;
+        const size =
+          room?.widthMm && room.lengthMm
+            ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
+            : null;
+        setData({ layout, roomName: room?.name ?? '', size });
+        setPieces(loadedPieces);
+      })();
+      return () => {
+        active = false;
+      };
+    }, [db, id]),
+  );
 
   if (!data) return null;
   const { layout, size } = data;
@@ -132,8 +138,14 @@ export default function LayoutEditorScreen() {
   const roomItems = unplaced.filter((item) => item.roomId === layout.roomId);
   const otherItems = unplaced.filter((item) => item.roomId !== layout.roomId);
 
-  function editItem(item: Item) {
-    router.push({ pathname: '/items/edit', params: { id: item.id } });
+  function editItem(itemId: number) {
+    router.push({ pathname: '/items/edit', params: { id: itemId } });
+  }
+
+  async function saveToFurniture(piece: LayoutPiece) {
+    const itemId = await savePieceAsItem(db, piece, layout!.roomId);
+    setPieces((current) => current.map((p) => (p.id === piece.id ? { ...p, itemId } : p)));
+    await reloadItems();
   }
 
   async function rename(name: string) {
@@ -166,6 +178,8 @@ export default function LayoutEditorScreen() {
       onChange={savePiece}
       onDelete={() => removePiece(selected)}
       onClose={() => setSelectedId(null)}
+      onEditItem={editItem}
+      onSaveToFurniture={() => saveToFurniture(selected)}
     />
   ) : (
     <>
@@ -180,7 +194,7 @@ export default function LayoutEditorScreen() {
         onPlace={(item) =>
           place({ itemId: item.id, label: item.name, widthMm: item.widthMm, depthMm: item.depthMm })
         }
-        onAddSize={editItem}
+        onAddSize={(item) => editItem(item.id)}
       />
       <AddPieceForm units={units} onAdd={(input) => place({ ...input, itemId: null })} />
       <Card>

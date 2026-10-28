@@ -19,6 +19,10 @@ type Props = {
   onChange: (piece: LayoutPiece) => void;
   onDelete: () => void;
   onClose: () => void;
+  /** Opens the furniture a linked piece was placed from. */
+  onEditItem: (itemId: number) => void;
+  /** Turns a one-off piece into furniture. */
+  onSaveToFurniture: () => void;
 };
 
 const turns = [
@@ -37,7 +41,17 @@ function parseDegrees(text: string): number | null {
  * Controls for the selected piece: quick turns, and exact size, position and rotation.
  * Mount it with a `key` that changes with the piece, so the fields follow drags.
  */
-export function PieceEditor({ piece, room, units, onChange, onDelete, onClose }: Props) {
+export function PieceEditor({
+  piece,
+  room,
+  units,
+  onChange,
+  onDelete,
+  onClose,
+  onEditItem,
+  onSaveToFurniture,
+}: Props) {
+  const itemId = piece.itemId;
   const bounds = pieceBounds(piece);
   const left = Math.round(bounds.left);
   const top = Math.round(bounds.top);
@@ -110,30 +124,42 @@ export function PieceEditor({ piece, room, units, onChange, onDelete, onClose }:
           </View>
         ))}
       </View>
-      <TextField
-        label="Name"
-        value={label}
-        onChangeText={setLabel}
-        error={showErrors && label.trim() === '' ? 'Give it a name' : null}
-      />
-      <View style={styles.row}>
-        <TextField
-          containerStyle={styles.grow}
-          label="Width"
-          value={width}
-          onChangeText={setWidth}
-          error={sizeError(parsed.width)}
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          containerStyle={styles.grow}
-          label="Depth"
-          value={depth}
-          onChangeText={setDepth}
-          error={sizeError(parsed.depth)}
-          keyboardType="numbers-and-punctuation"
-        />
-      </View>
+      {itemId === null ? (
+        <>
+          <TextField
+            label="Name"
+            value={label}
+            onChangeText={setLabel}
+            error={showErrors && label.trim() === '' ? 'Give it a name' : null}
+          />
+          <View style={styles.row}>
+            <TextField
+              containerStyle={styles.grow}
+              label="Width"
+              value={width}
+              onChangeText={setWidth}
+              error={sizeError(parsed.width)}
+              keyboardType="numbers-and-punctuation"
+            />
+            <TextField
+              containerStyle={styles.grow}
+              label="Depth"
+              value={depth}
+              onChangeText={setDepth}
+              error={sizeError(parsed.depth)}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+        </>
+      ) : (
+        // Name and size come from the furniture item, so layouts stay in sync with it.
+        <View style={styles.linked}>
+          <AppText variant="caption" muted style={styles.grow}>
+            From your furniture. Change its name or size there and every layout follows.
+          </AppText>
+          <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
+        </View>
+      )}
       <View style={styles.row}>
         <TextField
           containerStyle={styles.grow}
@@ -162,7 +188,12 @@ export function PieceEditor({ piece, room, units, onChange, onDelete, onClose }:
       />
       <View style={styles.actions}>
         <Button label="Remove" variant="danger" onPress={onDelete} />
-        <Button label="Apply" onPress={apply} />
+        <View style={styles.actionsEnd}>
+          {itemId === null ? (
+            <Button label="Save to Furniture" variant="secondary" onPress={onSaveToFurniture} />
+          ) : null}
+          <Button label="Apply" onPress={apply} />
+        </View>
       </View>
     </Card>
   );
@@ -172,5 +203,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   grow: { flex: 1 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  linked: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  actionsEnd: { flexDirection: 'row', gap: spacing.sm },
 });

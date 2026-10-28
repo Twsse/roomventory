@@ -1,3 +1,4 @@
+import { createItem } from './items-repository';
 import type { Db } from './migrations';
 
 /** A furniture arrangement for one room; a room can have several to compare. */
@@ -214,4 +215,59 @@ export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces
     byLayout.set(piece.layoutId, [...(byLayout.get(piece.layoutId) ?? []), piece]);
   }
   return layouts.map((row) => ({ ...toLayout(row), pieces: byLayout.get(row.id) ?? [] }));
+}
+
+/** A layout that a furniture item is placed in. */
+export type Placement = {
+  layoutId: number;
+  layoutName: string;
+  roomId: number;
+  roomName: string;
+};
+
+export async function listItemPlacements(db: Db, itemId: number): Promise<Placement[]> {
+  const rows = await db.getAllAsync<{
+    layout_id: number;
+    layout_name: string;
+    room_id: number;
+    room_name: string;
+  }>(
+    `SELECT DISTINCT l.id AS layout_id, l.name AS layout_name, r.id AS room_id,
+            r.name AS room_name
+       FROM layout_items p
+       JOIN layouts l ON l.id = p.layout_id
+       JOIN rooms r ON r.id = l.room_id
+      WHERE p.item_id = ?
+      ORDER BY r.name COLLATE NOCASE, l.name COLLATE NOCASE, l.id`,
+    itemId,
+  );
+  return rows.map((row) => ({
+    layoutId: row.layout_id,
+    layoutName: row.layout_name,
+    roomId: row.room_id,
+    roomName: row.room_name,
+  }));
+}
+
+/**
+ * Turns a one-off piece into furniture: creates an item with its name and footprint in
+ * `roomId`, and links the piece to it. Returns the new item's id.
+ */
+export async function savePieceAsItem(db: Db, piece: LayoutPiece, roomId: number): Promise<number> {
+  let itemId = 0;
+  await db.withTransactionAsync(async () => {
+    itemId = await createItem(db, {
+      roomId,
+      name: piece.label,
+      locationDetail: '',
+      notes: '',
+      tags: [],
+      widthMm: piece.widthMm,
+      depthMm: piece.depthMm,
+      heightMm: null,
+    });
+    await db.runAsync('UPDATE layout_items SET item_id = ? WHERE id = ?', itemId, piece.id);
+    await touchLayout(db, piece.layoutId);
+  });
+  return itemId;
 }
