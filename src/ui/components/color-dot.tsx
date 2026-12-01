@@ -19,7 +19,7 @@ export function ColorDot({ color, size = 10 }: { color: AccentName | null; size?
         { width: size, height: size, borderRadius: size / 2 },
         color
           ? { backgroundColor: accents[color].base }
-          : { borderWidth: 1.5, borderColor: colors.border },
+          : { borderWidth: 1.5, borderColor: colors.inputBorder },
       ]}
     />
   );

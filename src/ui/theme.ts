@@ -12,6 +12,8 @@ export const palette = {
     surface: '#FFFDFA',
     surfaceMuted: '#EEE9E1',
     border: '#DED7CC',
+    /** Outlines that must stay visible (input fields): at least 3:1 against surfaces. */
+    inputBorder: '#948A7E',
     text: '#2A2520',
     textMuted: '#6F665C',
     primary: '#3B6A57',
@@ -28,6 +30,8 @@ export const palette = {
     surface: '#201D1A',
     surfaceMuted: '#2B2723',
     border: '#3A3530',
+    /** Outlines that must stay visible (input fields): at least 3:1 against surfaces. */
+    inputBorder: '#756C63',
     text: '#EFEAE3',
     textMuted: '#A89F94',
     primary: '#7DB59E',

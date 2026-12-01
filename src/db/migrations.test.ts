@@ -63,6 +63,9 @@ describe('settings', () => {
     expect((await loadSettings(db)).units).toBe('metric');
     await saveSetting(db, 'units', 'imperial');
     expect((await loadSettings(db)).units).toBe('imperial');
+    expect((await loadSettings(db)).furnitureView).toBe('list');
+    await saveSetting(db, 'furnitureView', 'grid');
+    expect((await loadSettings(db)).furnitureView).toBe('grid');
     db.close();
   });
 });

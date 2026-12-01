@@ -58,12 +58,12 @@
 - [x] Room colours, shown on room cards, furniture rows and in the planner
 - [x] List colours with initials tiles, so the Lists tab reads as collections; edit screens for lists and rooms
 - [x] Photo thumbnails on furniture/entry rows, initials fallback
-- [ ] Optional photo grid view for furniture
+- [x] Optional photo grid view for furniture
 - [x] Display font for titles (expo-font), system font for body text
 - [x] Softer depth: card shadows, larger radii, more spacing between sections
 - [x] Subtle motion with Reanimated (press feedback, list fade-in, panel transitions)
 - [x] Friendlier empty states with icons or simple illustrations
-- [ ] Dark mode review
+- [x] Dark mode review
 
 ## 7. Planner visuals
 

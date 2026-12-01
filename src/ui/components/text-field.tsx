@@ -27,7 +27,7 @@ export function TextField({ label, hint, error, multiline, containerStyle, ...re
           {
             color: colors.text,
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : colors.inputBorder,
           },
           multiline && styles.multiline,
         ]}

@@ -2,12 +2,17 @@ import type { UnitSystem } from '@/domain/units';
 
 import type { Db } from './migrations';
 
+export type FurnitureView = 'list' | 'grid';
+
 export type Settings = {
   units: UnitSystem;
+  /** How the Furniture tab shows items. */
+  furnitureView: FurnitureView;
 };
 
 export const defaultSettings: Settings = {
   units: 'metric',
+  furnitureView: 'list',
 };
 
 export async function loadSettings(db: Db): Promise<Settings> {
@@ -17,6 +22,7 @@ export async function loadSettings(db: Db): Promise<Settings> {
   const stored = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   return {
     units: stored.units === 'imperial' ? 'imperial' : defaultSettings.units,
+    furnitureView: stored.furnitureView === 'grid' ? 'grid' : defaultSettings.furnitureView,
   };
 }
 
