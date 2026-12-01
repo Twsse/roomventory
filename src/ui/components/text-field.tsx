@@ -1,6 +1,6 @@
 import { StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
-import { fontFamily, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography } from '../theme';
 import { useTheme } from '../use-theme';
 import { AppText } from './app-text';
 
@@ -25,7 +25,6 @@ export function TextField({ label, hint, error, multiline, containerStyle, ...re
           styles.input,
           typography.body,
           {
-            fontFamily,
             color: colors.text,
             backgroundColor: colors.surface,
             borderColor: error ? colors.danger : colors.border,

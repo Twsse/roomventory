@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
     maxWidth: maxContentWidth,
     alignSelf: 'center',
     paddingTop: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
 });

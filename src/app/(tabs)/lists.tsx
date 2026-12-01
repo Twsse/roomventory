@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { createList, listLists } from '@/db/lists-repository';
@@ -30,7 +29,7 @@ export default function ListsScreen() {
           message="Keep track of things that aren't furniture: TV specs, lightbulb types, shoe sizes, warranties…"
         />
       ) : lists ? (
-        <Card style={styles.list}>
+        <Card flush>
           {lists.map((list, index) => (
             <ListRow
               key={list.id}
@@ -46,7 +45,3 @@ export default function ListsScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { padding: 0, gap: 0, overflow: 'hidden' },
-});

@@ -19,6 +19,9 @@ export const palette = {
     primaryMuted: '#E2ECE5',
     danger: '#B3261E',
     warning: '#A86400',
+    /** Cards rely on their shadow in light mode, so the outline is barely there. */
+    cardBorder: '#ECE6DC',
+    cardShadow: '0px 1px 2px rgba(42, 37, 32, 0.05), 0px 6px 16px rgba(42, 37, 32, 0.07)',
   },
   dark: {
     background: '#161412',
@@ -32,6 +35,9 @@ export const palette = {
     primaryMuted: '#22332B',
     danger: '#F2867F',
     warning: '#F0B357',
+    /** Shadows barely show on dark backgrounds, so dark cards keep a visible outline. */
+    cardBorder: '#3A3530',
+    cardShadow: '0px 1px 2px rgba(0, 0, 0, 0.35), 0px 6px 16px rgba(0, 0, 0, 0.25)',
   },
 } as const;
 
@@ -76,23 +82,31 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 16,
+  sm: 8,
+  md: 14,
+  lg: 20,
 } as const;
 
-export const fontFamily = Platform.select({
-  web: 'var(--font-display)',
-  default: undefined,
-});
+/**
+ * Titles and headings use Fraunces (loaded in the root layout); body text uses the
+ * platform's system font. The display font file is a single weight, so its styles keep
+ * fontWeight 'normal' — Android would otherwise fall back to the system font.
+ */
+export const fonts = {
+  display: 'Fraunces_600SemiBold',
+  body: Platform.select({ web: 'var(--font-body)', default: undefined }),
+} as const;
 
 export const typography = {
-  title: { fontSize: 24, fontWeight: '700', lineHeight: 30 },
-  heading: { fontSize: 18, fontWeight: '600', lineHeight: 24 },
-  body: { fontSize: 16, fontWeight: '400', lineHeight: 22 },
-  label: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
-  caption: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
+  title: { fontFamily: fonts.display, fontSize: 26, fontWeight: 'normal', lineHeight: 32 },
+  heading: { fontFamily: fonts.display, fontSize: 19, fontWeight: 'normal', lineHeight: 24 },
+  body: { fontFamily: fonts.body, fontSize: 16, fontWeight: '400', lineHeight: 22 },
+  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', lineHeight: 18 },
+  caption: { fontFamily: fonts.body, fontSize: 13, fontWeight: '400', lineHeight: 18 },
 } as const;
+
+/** Navigation header titles use the display font, like titles and headings on the page. */
+export const headerTitleStyle = { fontFamily: fonts.display, fontWeight: 'normal' } as const;
 
 export type TypographyVariant = keyof typeof typography;
 

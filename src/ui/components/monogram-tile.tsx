@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { monogram } from '@/domain/monogram';
 
-import { fontFamily, radius, type AccentName } from '../theme';
+import { fonts, radius, type AccentName } from '../theme';
 import { useAccents, useTheme } from '../use-theme';
 
 type Props = {
@@ -32,7 +32,7 @@ export function MonogramTile({ name, color, size = 40 }: Props) {
           {
             color: tint.base,
             fontSize: Math.round(size * (letters.length > 1 ? 0.36 : 0.44)),
-            fontFamily,
+            fontFamily: fonts.display,
           },
         ]}>
         {letters}
@@ -48,5 +48,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  letters: { fontWeight: '700', includeFontPadding: false, textAlign: 'center' },
+  letters: { fontWeight: 'normal', includeFontPadding: false, textAlign: 'center' },
 });

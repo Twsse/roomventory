@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
@@ -90,7 +89,7 @@ export default function SearchScreen() {
           <AppText variant="caption" muted>
             {results.length === 1 ? '1 result' : `${results.length} results`}
           </AppText>
-          <Card style={styles.list}>
+          <Card flush>
             {results.map((result, index) =>
               result.kind === 'furniture' ? (
                 <ListRow
@@ -139,7 +138,3 @@ export default function SearchScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { padding: 0, gap: 0, overflow: 'hidden' },
-});

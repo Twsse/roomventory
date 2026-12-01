@@ -41,7 +41,7 @@ export default function FurnitureScreen() {
   const shownId = items.find((item) => item.id === selectedId)?.id ?? items[0].id;
 
   const list = (
-    <Card style={styles.list}>
+    <Card flush>
       {items.map((item, index) => (
         <ListRow
           key={item.id}
@@ -99,5 +99,4 @@ export default function FurnitureScreen() {
 
 const styles = StyleSheet.create({
   actions: { alignItems: 'flex-end' },
-  list: { padding: 0, gap: 0, overflow: 'hidden' },
 });

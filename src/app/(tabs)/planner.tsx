@@ -77,7 +77,7 @@ export default function PlannerScreen() {
             ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
             : null;
         return (
-          <Card key={room.id} style={styles.card}>
+          <Card key={room.id} flush>
             <ListRow
               leading={<ColorDot color={room.color} size={12} />}
               title={room.name}
@@ -126,7 +126,6 @@ export default function PlannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 0, gap: 0, overflow: 'hidden' },
   tiles: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   noSize: {
     flexDirection: 'row',

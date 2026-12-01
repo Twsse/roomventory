@@ -18,7 +18,7 @@ type Props = {
 /** A card with a heading, an optional action button and a list of rows. */
 export function ListSection({ title, action, emptyText, children }: Props) {
   return (
-    <Card style={styles.card}>
+    <Card flush>
       <View style={styles.header}>
         <AppText variant="heading">{title}</AppText>
         {action ? (
@@ -37,7 +37,6 @@ export function ListSection({ title, action, emptyText, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 0, gap: 0, overflow: 'hidden' },
   header: {
     minHeight: 44 + spacing.md * 2,
     flexDirection: 'row',

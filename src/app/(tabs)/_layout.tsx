@@ -3,7 +3,7 @@ import { router, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 
-import { IconButton, spacing, useTheme } from '@/ui';
+import { headerTitleStyle, IconButton, spacing, useTheme } from '@/ui';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -39,6 +39,7 @@ export default function TabLayout() {
         // Otherwise Android pushes the tab bar up above the keyboard, covering the page.
         tabBarHideOnKeyboard: true,
         headerRight: HeaderActions,
+        headerTitleStyle,
       }}>
       <Tabs.Screen
         name="index"
