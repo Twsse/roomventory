@@ -98,19 +98,20 @@ export function gapBetween(a: PieceGeometry, b: PieceGeometry): number {
 
 /**
  * The opening whose wall segment is within `toleranceMm` of `point` (measured to the
- * middle of the wall), or null.
+ * middle of the wall, which is `wallMm` thick), or null.
  */
 export function openingAt<T extends Opening>(
   openings: readonly T[],
   room: RoomSize,
   point: Point,
   toleranceMm: number,
+  wallMm: number = WALL_THICKNESS_MM,
 ): T | null {
   let best: T | null = null;
   let bestDistance = toleranceMm;
   for (const opening of openings) {
     const { start, end, inward } = openingFrame(opening, room);
-    const half = WALL_THICKNESS_MM / 2;
+    const half = wallMm / 2;
     const shift = (p: Point) => ({ x: p.x - inward.x * half, y: p.y - inward.y * half });
     const distance = pointToSegment(point, shift(start), shift(end));
     if (distance <= bestDistance) {

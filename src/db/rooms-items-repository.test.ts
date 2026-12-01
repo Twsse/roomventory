@@ -10,7 +10,14 @@ import {
   type ItemInput,
 } from './items-repository';
 import { migrate } from './migrations';
-import { createRoom, deleteRoom, getRoom, listRooms, renameRoom } from './rooms-repository';
+import {
+  createRoom,
+  deleteRoom,
+  getRoom,
+  listRooms,
+  renameRoom,
+  setRoomColor,
+} from './rooms-repository';
 import { createTestDb } from './testing/test-db';
 
 async function setup() {
@@ -31,6 +38,20 @@ const blankItem: ItemInput = {
 };
 
 describe('rooms repository', () => {
+  it('gives new rooms different colours and lets you change them', async () => {
+    const db = await setup();
+    const hall = await createRoom(db, 'Hall');
+    const kitchen = await createRoom(db, 'Kitchen');
+    expect((await getRoom(db, hall))?.color).toBe('terracotta');
+    expect((await getRoom(db, kitchen))?.color).toBe('ochre');
+
+    await setRoomColor(db, hall, 'teal');
+    const item = await createItem(db, { ...blankItem, roomId: hall });
+    expect((await getItem(db, item))?.roomColor).toBe('teal');
+    expect((await createRoom(db, 'Bath').then((id) => getRoom(db, id)))?.color).toBe('terracotta');
+    db.close();
+  });
+
   it('creates, renames and lists rooms by name with item counts', async () => {
     const db = await setup();
     const office = await createRoom(db, '  Office ');
@@ -86,6 +107,7 @@ describe('items repository', () => {
       id,
       roomId: room,
       roomName: 'Hall',
+      roomColor: 'terracotta',
       category: 'general',
       name: 'Shoe rack',
       locationDetail: 'By the door',

@@ -6,12 +6,14 @@ import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
 import { createLayout, listLayouts } from '@/db/layouts-repository';
 import { listEntries } from '@/db/lists-repository';
-import { deleteRoom, getRoom, renameRoom, setRoomSize } from '@/db/rooms-repository';
+import { deleteRoom, getRoom, renameRoom, setRoomColor, setRoomSize } from '@/db/rooms-repository';
+import type { AccentName } from '@/domain/colors';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemSize } from '@/features/items/format';
 import { RoomSizeForm } from '@/features/rooms/room-size-form';
 import { useSettings } from '@/features/settings/settings-context';
 import {
+  AccentPicker,
   AppText,
   Button,
   Card,
@@ -59,6 +61,11 @@ export default function RoomScreen() {
     await reload();
   }
 
+  async function changeColor(color: AccentName) {
+    await setRoomColor(db, room.id, color);
+    await reload();
+  }
+
   async function saveSize(widthMm: number | null, lengthMm: number | null) {
     await setRoomSize(db, room.id, widthMm, lengthMm);
     await reload();
@@ -86,6 +93,13 @@ export default function RoomScreen() {
       <Card>
         <AppText variant="heading">Name</AppText>
         <InlineInput value={room.name} buttonLabel="Rename" onSubmit={rename} />
+      </Card>
+      <Card>
+        <AppText variant="heading">Colour</AppText>
+        <AppText variant="caption" muted>
+          Marks this room on furniture, list entries and in the Planner.
+        </AppText>
+        <AccentPicker value={room.color} onChange={changeColor} />
       </Card>
       <RoomSizeForm room={room} onSave={saveSize} />
       <ListSection

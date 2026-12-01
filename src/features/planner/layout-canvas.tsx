@@ -8,7 +8,7 @@ import type { Opening } from '@/domain/openings';
 import { clampToRoom, pieceAt, snapToGrid, type Point, type RoomSize } from '@/domain/planner';
 import { spacing } from '@/ui';
 
-import { planFrame, PlanDrawing } from './plan-drawing';
+import { planFrame, PlanDrawing, WALL_PX } from './plan-drawing';
 
 type Props = {
   room: RoomSize;
@@ -53,7 +53,7 @@ export function LayoutCanvas({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [drag, setDrag] = useState<Drag | null>(null);
 
-  const { scale, originX, originY } = planFrame(room, size, PADDING);
+  const { scale, originX, originY, wallMm } = planFrame(room, size, PADDING, WALL_PX.editor);
 
   /** Where a drag that has moved by `translation` pixels puts the piece. */
   function dragTo(piece: LayoutPiece, translation: { translationX: number; translationY: number }) {
@@ -76,7 +76,9 @@ export function LayoutCanvas({
       if (scale === 0) return;
       const point = { x: (event.x - originX) / scale, y: (event.y - originY) / scale };
       const piece = pieceAt(pieces, point);
-      const opening = piece ? null : openingAt(openings, room, point, TOUCH_SLOP_PX / scale);
+      const opening = piece
+        ? null
+        : openingAt(openings, room, point, TOUCH_SLOP_PX / scale, wallMm);
       if (opening) onSelectOpening(opening.id);
       else onSelect(piece?.id ?? null);
       setDrag(piece ? { piece, position: { x: piece.xMm, y: piece.yMm } } : null);
@@ -119,6 +121,7 @@ export function LayoutCanvas({
           selectedOpeningId={selectedOpeningId}
           size={size}
           padding={PADDING}
+          wallPx={WALL_PX.editor}
           grid={grid}
           selectedId={selectedId}
           labels

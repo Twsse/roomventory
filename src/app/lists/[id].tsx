@@ -11,6 +11,7 @@ import {
   AppText,
   Button,
   Card,
+  ColorDot,
   confirmDestructive,
   EmptyState,
   InlineInput,
@@ -81,6 +82,7 @@ export default function ListScreen() {
         {data.entries.map((entry) => (
           <ListRow
             key={entry.id}
+            leading={<ColorDot color={entry.roomColor} />}
             title={entry.name}
             subtitle={formatEntrySummary(entry) || undefined}
             detail={entry.roomName ?? undefined}

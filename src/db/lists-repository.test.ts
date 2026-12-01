@@ -69,6 +69,7 @@ describe('lists repository', () => {
       listName: 'Tech',
       roomId: room,
       roomName: 'Living room',
+      roomColor: 'terracotta',
       name: 'TV',
       notes: 'Bought 2024',
       fields: [{ label: 'Model', value: 'LG C3 55"' }],

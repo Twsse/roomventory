@@ -2,31 +2,31 @@ import { G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 're
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import type { Severity } from '@/domain/geometry';
-import { doorSwing, openingFrame, WALL_THICKNESS_MM, type Opening } from '@/domain/openings';
+import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
 import { fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
 import { typography, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
 
+/** Wall thickness on screen. Walls keep this width at any zoom, so small rooms don't get huge walls. */
+export const WALL_PX = { editor: 8, thumbnail: 3 } as const;
+
 /**
- * Where the room sits in a viewport: pixels per mm, and the room's inner top-left corner.
- * The walls around the room are fitted in too.
+ * Where the room sits in a viewport: pixels per mm, the room's inner top-left corner, and
+ * how many mm the walls (`wallPx` wide on screen) take up at this scale.
  */
 export function planFrame(
   room: RoomSize,
   size: { width: number; height: number },
   padding: number,
-): { scale: number; originX: number; originY: number } {
-  const walls = WALL_THICKNESS_MM * 2;
-  const scale = fitScale(
-    { widthMm: room.widthMm + walls, lengthMm: room.lengthMm + walls },
-    size,
-    padding,
-  );
+  wallPx: number,
+): { scale: number; originX: number; originY: number; wallMm: number } {
+  const scale = fitScale(room, size, padding + wallPx);
   return {
     scale,
     originX: (size.width - room.widthMm * scale) / 2,
     originY: (size.height - room.lengthMm * scale) / 2,
+    wallMm: scale > 0 ? wallPx / scale : 0,
   };
 }
 
@@ -37,6 +37,8 @@ type Props = {
   openings?: readonly Opening[];
   size: { width: number; height: number };
   padding: number;
+  /** Wall thickness in pixels; see WALL_PX. */
+  wallPx: number;
   /** Draws a grid when set. */
   grid?: { stepMm: number; majorEvery: number };
   selectedId?: number | null;
@@ -53,6 +55,7 @@ export function PlanDrawing({
   openings = [],
   size,
   padding,
+  wallPx,
   grid,
   selectedId,
   selectedOpeningId,
@@ -60,7 +63,7 @@ export function PlanDrawing({
   severities,
 }: Props) {
   const colors = useTheme();
-  const { scale, originX, originY } = planFrame(room, size, padding);
+  const { scale, originX, originY, wallMm } = planFrame(room, size, padding, wallPx);
   if (scale <= 0) return null;
 
   const px = (mm: number) => mm * scale;
@@ -103,6 +106,7 @@ export function PlanDrawing({
             opening={opening}
             room={room}
             scale={scale}
+            wallMm={wallMm}
             selected={opening.id === selectedOpeningId}
           />
         ))}
@@ -116,7 +120,7 @@ export function PlanDrawing({
             severity={severities?.get(piece.id)}
           />
         ))}
-        <Path d={wallPath(room, scale)} fill={colors.textMuted} fillRule="evenodd" />
+        <Path d={wallPath(room, scale, wallPx)} fill={colors.textMuted} fillRule="evenodd" />
         {openings.map((opening) => (
           <OpeningShape
             key={opening.id}
@@ -124,6 +128,7 @@ export function PlanDrawing({
             opening={opening}
             room={room}
             scale={scale}
+            wallMm={wallMm}
             selected={opening.id === selectedOpeningId}
           />
         ))}
@@ -133,8 +138,7 @@ export function PlanDrawing({
 }
 
 /** The walls as a band around the room: the outer outline with the room cut out. */
-function wallPath(room: RoomSize, scale: number): string {
-  const t = WALL_THICKNESS_MM * scale;
+function wallPath(room: RoomSize, scale: number, t: number): string {
   const w = room.widthMm * scale;
   const l = room.lengthMm * scale;
   return `M${-t},${-t} H${w + t} V${l + t} H${-t} Z M0,0 H${w} V${l} H0 Z`;
@@ -149,12 +153,15 @@ function OpeningShape({
   opening,
   room,
   scale,
+  wallMm,
   selected,
 }: {
   layer: 'swing' | 'wall';
   opening: Opening;
   room: RoomSize;
   scale: number;
+  /** Wall thickness in mm at this scale. */
+  wallMm: number;
   selected: boolean;
 }) {
   const colors = useTheme();
@@ -185,11 +192,11 @@ function OpeningShape({
     );
   }
 
-  const half = WALL_THICKNESS_MM / 2;
+  const half = wallMm / 2;
   return (
     <G>
       <Polygon
-        points={points([start, end, out(end, WALL_THICKNESS_MM), out(start, WALL_THICKNESS_MM)])}
+        points={points([start, end, out(end, wallMm), out(start, wallMm)])}
         fill={colors.surface}
         stroke={selected ? colors.primary : 'none'}
         strokeWidth={2}
@@ -203,7 +210,7 @@ function OpeningShape({
             strokeWidth={1}
           />
           <Polyline
-            points={points([out(start, WALL_THICKNESS_MM), out(end, WALL_THICKNESS_MM)])}
+            points={points([out(start, wallMm), out(end, wallMm)])}
             stroke={stroke}
             strokeWidth={1}
           />

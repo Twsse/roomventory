@@ -54,8 +54,8 @@
 
 ## 6. Visual identity
 
-- [ ] Richer palette in `theme.ts`: warm neutrals plus a few interior-style accents (light and dark)
-- [ ] Room colours, shown on room cards, furniture rows and in the planner
+- [x] Richer palette in `theme.ts`: warm neutrals plus a few interior-style accents (light and dark)
+- [x] Room colours, shown on room cards, furniture rows and in the planner
 - [ ] List icons and colours, so the Lists tab reads as collections
 - [ ] Photo thumbnails on furniture/entry rows, category icon fallback, optional photo grid
 - [ ] Display font for titles (expo-font), system font for body text

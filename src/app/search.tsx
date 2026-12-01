@@ -10,7 +10,7 @@ import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemPlace, formatItemSize } from '@/features/items/format';
 import { searchHome, type SearchScope } from '@/features/search/search';
 import { useSettings } from '@/features/settings/settings-context';
-import { AppText, Card, ChipSelect, EmptyState, ListRow, Screen, TextField } from '@/ui';
+import { AppText, Card, ChipSelect, ColorDot, EmptyState, ListRow, Screen, TextField } from '@/ui';
 
 /** Chip values for the scope filter: a list is chosen by its id. */
 type ScopeValue = 'all' | 'furniture' | number;
@@ -94,6 +94,7 @@ export default function SearchScreen() {
               result.kind === 'furniture' ? (
                 <ListRow
                   key={`f${result.item.id}`}
+                  leading={<ColorDot color={result.item.roomColor} />}
                   title={result.item.name}
                   subtitle={['Furniture', formatItemPlace(result.item)].filter(Boolean).join(' · ')}
                   detail={formatItemSize(result.item, settings.units) || undefined}
@@ -105,6 +106,7 @@ export default function SearchScreen() {
               ) : (
                 <ListRow
                   key={`e${result.entry.id}`}
+                  leading={<ColorDot color={result.entry.roomColor} />}
                   title={result.entry.name}
                   subtitle={[result.entry.listName, result.entry.roomName]
                     .filter(Boolean)

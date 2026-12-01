@@ -1,3 +1,4 @@
+import { toAccentName, type AccentName } from '@/domain/colors';
 import { parseTags, serializeTags } from '@/domain/tags';
 
 import type { Db } from './migrations';
@@ -6,6 +7,8 @@ export type Item = {
   id: number;
   roomId: number | null;
   roomName: string | null;
+  /** The room's colour, or null without a room. */
+  roomColor: AccentName | null;
   category: string;
   name: string;
   locationDetail: string;
@@ -32,6 +35,7 @@ type ItemRow = {
   id: number;
   room_id: number | null;
   room_name: string | null;
+  room_color: string | null;
   category: string;
   name: string;
   location_detail: string;
@@ -43,7 +47,7 @@ type ItemRow = {
 };
 
 const SELECT_ITEMS = `
-  SELECT i.id, i.room_id, r.name AS room_name, i.category, i.name, i.location_detail,
+  SELECT i.id, i.room_id, r.name AS room_name, r.color AS room_color, i.category, i.name, i.location_detail,
          i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm
     FROM items i
     LEFT JOIN rooms r ON r.id = i.room_id`;
@@ -53,6 +57,7 @@ function toItem(row: ItemRow): Item {
     id: row.id,
     roomId: row.room_id,
     roomName: row.room_name,
+    roomColor: row.room_color === null ? null : toAccentName(row.room_color),
     category: row.category,
     name: row.name,
     locationDetail: row.location_detail,

@@ -1,3 +1,4 @@
+import { toAccentName, type AccentName } from '@/domain/colors';
 import {
   cleanFields,
   parseStoredFields,
@@ -17,6 +18,8 @@ export type ListEntry = {
   listName: string;
   roomId: number | null;
   roomName: string | null;
+  /** The room's colour, or null without a room. */
+  roomColor: AccentName | null;
   name: string;
   notes: string;
   fields: EntryField[];
@@ -37,13 +40,14 @@ type EntryRow = {
   list_name: string;
   room_id: number | null;
   room_name: string | null;
+  room_color: string | null;
   name: string;
   notes: string;
   fields: string;
 };
 
 const SELECT_ENTRIES = `
-  SELECT e.id, e.list_id, l.name AS list_name, e.room_id, r.name AS room_name,
+  SELECT e.id, e.list_id, l.name AS list_name, e.room_id, r.name AS room_name, r.color AS room_color,
          e.name, e.notes, e.fields
     FROM list_entries e
     JOIN lists l ON l.id = e.list_id
@@ -56,6 +60,7 @@ function toEntry(row: EntryRow): ListEntry {
     listName: row.list_name,
     roomId: row.room_id,
     roomName: row.room_name,
+    roomColor: row.room_color === null ? null : toAccentName(row.room_color),
     name: row.name,
     notes: row.notes,
     fields: parseStoredFields(row.fields),

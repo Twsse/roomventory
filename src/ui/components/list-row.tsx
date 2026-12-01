@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { spacing } from '../theme';
@@ -14,9 +15,11 @@ type Props = {
   divider?: boolean;
   /** Highlights the row, e.g. the item shown next to the list in a split view. */
   selected?: boolean;
+  /** Shown before the title, e.g. a room's colour dot. */
+  leading?: ReactNode;
 };
 
-export function ListRow({ title, subtitle, detail, onPress, divider, selected }: Props) {
+export function ListRow({ title, subtitle, detail, onPress, divider, selected, leading }: Props) {
   const colors = useTheme();
   return (
     <Pressable
@@ -27,8 +30,10 @@ export function ListRow({ title, subtitle, detail, onPress, divider, selected }:
       style={({ pressed }) => [
         styles.row,
         divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-        (pressed || selected) && { backgroundColor: colors.surfaceMuted },
+        pressed && { backgroundColor: colors.surfaceMuted },
+        selected && { backgroundColor: colors.primaryMuted },
       ]}>
+      {leading}
       <View style={styles.text}>
         <AppText numberOfLines={1}>{title}</AppText>
         {subtitle ? (

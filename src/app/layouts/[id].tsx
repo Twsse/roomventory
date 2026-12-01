@@ -21,6 +21,7 @@ import {
 import { addOpening, deleteOpening, listOpenings, updateOpening } from '@/db/openings-repository';
 import { getRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
+import type { AccentName } from '@/domain/colors';
 import { layoutWarnings } from '@/domain/geometry';
 import {
   centredOffset,
@@ -43,6 +44,7 @@ import {
   AppText,
   Button,
   Card,
+  ColorDot,
   confirmDestructive,
   EmptyState,
   InlineInput,
@@ -51,15 +53,22 @@ import {
   Screen,
   SegmentedControl,
   spacing,
+  useAccents,
   useBreakpoint,
   useTheme,
 } from '@/ui';
 
-type Loaded = { layout: Layout | null; roomName: string; size: RoomSize | null };
+type Loaded = {
+  layout: Layout | null;
+  roomName: string;
+  roomColor: AccentName | null;
+  size: RoomSize | null;
+};
 
 export default function LayoutEditorScreen() {
   const db = useDb();
   const colors = useTheme();
+  const accents = useAccents();
   const { settings } = useSettings();
   const units = settings.units;
   const wide = useBreakpoint() !== 'phone';
@@ -91,7 +100,7 @@ export default function LayoutEditorScreen() {
           room?.widthMm && room.lengthMm
             ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
             : null;
-        setData({ layout, roomName: room?.name ?? '', size });
+        setData({ layout, roomName: room?.name ?? '', roomColor: room?.color ?? null, size });
         setPieces(loadedPieces);
         setOpenings(loadedOpenings);
       })();
@@ -336,7 +345,13 @@ export default function LayoutEditorScreen() {
           <View
             style={[
               styles.canvas,
-              { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+              data.roomColor
+                ? {
+                    backgroundColor: accents[data.roomColor].soft,
+                    borderColor: accents[data.roomColor].base,
+                    borderWidth: 2,
+                  }
+                : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
             ]}>
             <LayoutCanvas
               room={size}
@@ -351,9 +366,12 @@ export default function LayoutEditorScreen() {
               onMove={savePiece}
             />
           </View>
-          <AppText variant="caption" muted>
-            {data.roomName} · {formatDimensions(size.widthMm, size.lengthMm, units)}
-          </AppText>
+          <View style={styles.caption}>
+            <ColorDot color={data.roomColor} />
+            <AppText variant="caption" muted>
+              {data.roomName} · {formatDimensions(size.widthMm, size.lengthMm, units)}
+            </AppText>
+          </View>
         </View>
         <ScrollView
           {...keyboardAwareScrollProps}
@@ -367,6 +385,7 @@ export default function LayoutEditorScreen() {
 }
 
 const styles = StyleSheet.create({
+  caption: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   editor: { flex: 1, gap: spacing.md },
   editorWide: { flexDirection: 'row' },
   canvasColumn: { flex: 1, gap: spacing.xs },

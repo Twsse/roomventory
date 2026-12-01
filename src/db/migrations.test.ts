@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { getSchemaVersion, migrate, SCHEMA_VERSION } from './migrations';
+import { getSchemaVersion, migrate, migrations, SCHEMA_VERSION } from './migrations';
 import { loadSettings, saveSetting } from './settings-repository';
 import { createTestDb } from './testing/test-db';
 
@@ -41,6 +41,17 @@ describe('migrate', () => {
     const db = createTestDb();
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     await expect(migrate(db)).rejects.toThrow(/newer than this app/);
+    db.close();
+  });
+
+  it('gives rooms that existed before v5 a colour each', async () => {
+    const db = createTestDb();
+    for (const sql of migrations.slice(0, 4)) await db.execAsync(sql);
+    await db.execAsync(`PRAGMA user_version = 4`);
+    await db.execAsync("INSERT INTO rooms (name) VALUES ('A'), ('B'), ('C')");
+    await migrate(db);
+    const rows = await db.getAllAsync<{ color: string }>('SELECT color FROM rooms ORDER BY id');
+    expect(rows.map((row) => row.color)).toEqual(['terracotta', 'ochre', 'sage']);
     db.close();
   });
 });

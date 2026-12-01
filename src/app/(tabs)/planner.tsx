@@ -10,7 +10,18 @@ import { useFocusQuery } from '@/db/use-focus-query';
 import { formatDimensions } from '@/domain/units';
 import { LayoutTile, NewLayoutTile } from '@/features/planner/layout-tiles';
 import { useSettings } from '@/features/settings/settings-context';
-import { AppText, Button, Card, EmptyState, InlineInput, ListRow, Screen, spacing } from '@/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ColorDot,
+  EmptyState,
+  InlineInput,
+  ListRow,
+  Screen,
+  spacing,
+  useAccents,
+} from '@/ui';
 
 function openRoom(room: RoomSummary) {
   router.push({ pathname: '/rooms/[id]', params: { id: room.id } });
@@ -24,6 +35,7 @@ function openLayout(id: number) {
 export default function PlannerScreen() {
   const db = useDb();
   const { settings } = useSettings();
+  const accents = useAccents();
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
       const [rooms, layouts, openings] = await Promise.all([
@@ -67,6 +79,7 @@ export default function PlannerScreen() {
         return (
           <Card key={room.id} style={styles.card}>
             <ListRow
+              leading={<ColorDot color={room.color} size={12} />}
               title={room.name}
               subtitle={
                 size ? formatDimensions(size.widthMm, size.lengthMm, settings.units) : 'No size yet'
@@ -85,6 +98,7 @@ export default function PlannerScreen() {
                     layout={layout}
                     room={size}
                     openings={openings}
+                    tint={accents[room.color]}
                     onPress={() => openLayout(layout.id)}
                   />
                 ))}

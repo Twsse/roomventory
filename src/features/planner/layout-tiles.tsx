@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { LayoutWithPieces } from '@/db/layouts-repository';
 import type { Opening } from '@/domain/openings';
 import type { RoomSize } from '@/domain/planner';
-import { AppText, radius, spacing, useTheme } from '@/ui';
+import { AppText, radius, spacing, useTheme, type AccentColor } from '@/ui';
 
-import { PlanDrawing } from './plan-drawing';
+import { PlanDrawing, WALL_PX } from './plan-drawing';
 
 const THUMBNAIL = { width: 136, height: 102 };
 
@@ -15,12 +15,14 @@ function Tile({
   label,
   accessibilityLabel,
   dashed,
+  tint,
   onPress,
   children,
 }: {
   label: string;
   accessibilityLabel: string;
   dashed?: boolean;
+  tint?: AccentColor;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -36,7 +38,9 @@ function Tile({
           styles.frame,
           dashed
             ? { borderColor: colors.primary, borderStyle: 'dashed' }
-            : { borderColor: colors.border, backgroundColor: colors.surfaceMuted },
+            : tint
+              ? { borderColor: tint.base, borderWidth: 2, backgroundColor: tint.soft }
+              : { borderColor: colors.border, backgroundColor: colors.surfaceMuted },
         ]}>
         {children}
       </View>
@@ -55,21 +59,29 @@ export function LayoutTile({
   layout,
   room,
   openings,
+  tint,
   onPress,
 }: {
   layout: LayoutWithPieces;
   room: RoomSize;
   openings?: readonly Opening[];
+  /** The room's colour: a border in its full colour around a soft tint. */
+  tint?: AccentColor;
   onPress: () => void;
 }) {
   return (
-    <Tile label={layout.name} accessibilityLabel={`Open layout ${layout.name}`} onPress={onPress}>
+    <Tile
+      label={layout.name}
+      accessibilityLabel={`Open layout ${layout.name}`}
+      tint={tint}
+      onPress={onPress}>
       <PlanDrawing
         room={room}
         pieces={layout.pieces}
         openings={openings}
         size={THUMBNAIL}
         padding={spacing.sm}
+        wallPx={WALL_PX.thumbnail}
       />
     </Tile>
   );

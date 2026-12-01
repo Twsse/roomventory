@@ -1,3 +1,5 @@
+import { nextAccent, toAccentName, type AccentName } from '@/domain/colors';
+
 import type { Db } from './migrations';
 
 export type Room = {
@@ -6,6 +8,7 @@ export type Room = {
   notes: string;
   widthMm: number | null;
   lengthMm: number | null;
+  color: AccentName;
 };
 
 /** `itemCount` counts both furniture and list entries in the room. */
@@ -17,6 +20,7 @@ type RoomRow = {
   notes: string;
   width_mm: number | null;
   length_mm: number | null;
+  color: string;
 };
 
 function toRoom(row: RoomRow): Room {
@@ -26,6 +30,7 @@ function toRoom(row: RoomRow): Room {
     notes: row.notes,
     widthMm: row.width_mm,
     lengthMm: row.length_mm,
+    color: toAccentName(row.color),
   };
 }
 
@@ -37,7 +42,7 @@ function cleanName(name: string): string {
 
 export async function listRooms(db: Db): Promise<RoomSummary[]> {
   const rows = await db.getAllAsync<RoomRow & { item_count: number }>(
-    `SELECT r.id, r.name, r.notes, r.width_mm, r.length_mm,
+    `SELECT r.id, r.name, r.notes, r.width_mm, r.length_mm, r.color,
             (SELECT COUNT(*) FROM items i WHERE i.room_id = r.id) +
             (SELECT COUNT(*) FROM list_entries e WHERE e.room_id = r.id) AS item_count
        FROM rooms r
@@ -48,14 +53,20 @@ export async function listRooms(db: Db): Promise<RoomSummary[]> {
 
 export async function getRoom(db: Db, id: number): Promise<Room | null> {
   const row = await db.getFirstAsync<RoomRow>(
-    'SELECT id, name, notes, width_mm, length_mm FROM rooms WHERE id = ?',
+    'SELECT id, name, notes, width_mm, length_mm, color FROM rooms WHERE id = ?',
     id,
   );
   return row ? toRoom(row) : null;
 }
 
+/** New rooms get the least-used colour, so neighbouring rooms tend to differ. */
 export async function createRoom(db: Db, name: string): Promise<number> {
-  const result = await db.runAsync('INSERT INTO rooms (name) VALUES (?)', cleanName(name));
+  const used = await db.getAllAsync<{ color: string }>('SELECT color FROM rooms');
+  const result = await db.runAsync(
+    'INSERT INTO rooms (name, color) VALUES (?, ?)',
+    cleanName(name),
+    nextAccent(used.map((row) => row.color)),
+  );
   return result.lastInsertRowId;
 }
 
@@ -90,6 +101,14 @@ export async function setRoomSize(
       WHERE id = ?`,
     widthMm,
     lengthMm,
+    id,
+  );
+}
+
+export async function setRoomColor(db: Db, id: number, color: AccentName): Promise<void> {
+  await db.runAsync(
+    "UPDATE rooms SET color = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+    color,
     id,
   );
 }

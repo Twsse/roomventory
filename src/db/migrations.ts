@@ -134,6 +134,13 @@ export const migrations: readonly string[] = [
   );
   CREATE INDEX room_openings_room_id ON room_openings(room_id);
   `,
+  // 5: a colour per room (an accent name); existing rooms get one in turn
+  `
+  ALTER TABLE rooms ADD COLUMN color TEXT NOT NULL DEFAULT 'sage';
+  UPDATE rooms SET color = CASE (id - 1) % 8
+    WHEN 0 THEN 'terracotta' WHEN 1 THEN 'ochre' WHEN 2 THEN 'sage' WHEN 3 THEN 'teal'
+    WHEN 4 THEN 'blue' WHEN 5 THEN 'plum' WHEN 6 THEN 'rose' ELSE 'walnut' END;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

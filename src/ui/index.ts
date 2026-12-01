@@ -19,3 +19,5 @@ export * from './components/list-section';
 export * from './components/split-view';
 export * from './keyboard';
 export * from './use-keyboard-overlap';
+export * from './components/color-dot';
+export * from './components/accent-picker';
