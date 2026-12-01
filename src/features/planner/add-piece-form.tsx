@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { fitsInRoom } from '@/domain/geometry';
+import type { RoomSize } from '@/domain/planner';
 import { lengthHint, readLength, type UnitSystem } from '@/domain/units';
-import { AppText, Button, Card, spacing, TextField } from '@/ui';
+import { AppText, Button, Card, spacing, TextField, useTheme } from '@/ui';
 
 type Props = {
   units: UnitSystem;
+  room: RoomSize;
   onAdd: (piece: { label: string; widthMm: number; depthMm: number }) => Promise<void>;
 };
 
 /** Adds an ad-hoc piece (not from the Furniture tab) by name and footprint. */
-export function AddPieceForm({ units, onAdd }: Props) {
+export function AddPieceForm({ units, room, onAdd }: Props) {
+  const colors = useTheme();
   const [label, setLabel] = useState('');
   const [width, setWidth] = useState('');
   const [depth, setDepth] = useState('');
@@ -18,6 +22,10 @@ export function AddPieceForm({ units, onAdd }: Props) {
 
   const parsedWidth = readLength(width, null, units);
   const parsedDepth = readLength(depth, null, units);
+  const tooBig =
+    !!parsedWidth.mm &&
+    !!parsedDepth.mm &&
+    !fitsInRoom({ widthMm: parsedWidth.mm, depthMm: parsedDepth.mm }, room);
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && !p.mm ? 'Enter a size' : null;
 
@@ -62,8 +70,11 @@ export function AddPieceForm({ units, onAdd }: Props) {
         />
       </View>
       <View style={styles.footer}>
-        <AppText variant="caption" muted style={styles.grow}>
-          {lengthHint(units)}
+        <AppText
+          variant="caption"
+          muted={!tooBig}
+          style={[styles.grow, tooBig && { color: colors.warning }]}>
+          {tooBig ? "Doesn't fit in this room either way round" : lengthHint(units)}
         </AppText>
         <Button label="Add to layout" onPress={add} />
       </View>

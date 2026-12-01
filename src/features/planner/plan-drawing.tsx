@@ -1,6 +1,7 @@
 import { G, Line, Rect, Svg, Text as SvgText } from 'react-native-svg';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
+import type { Severity } from '@/domain/geometry';
 import { fitScale, pieceBounds, type RoomSize } from '@/domain/planner';
 import { typography, useTheme } from '@/ui';
 
@@ -29,10 +30,21 @@ type Props = {
   grid?: { stepMm: number; majorEvery: number };
   selectedId?: number | null;
   labels?: boolean;
+  /** Pieces with problems, drawn red (error) or amber (warning). */
+  severities?: Map<number, Severity>;
 };
 
 /** A room drawn to scale with its pieces; shared by the editor and layout thumbnails. */
-export function PlanDrawing({ room, pieces, size, padding, grid, selectedId, labels }: Props) {
+export function PlanDrawing({
+  room,
+  pieces,
+  size,
+  padding,
+  grid,
+  selectedId,
+  labels,
+  severities,
+}: Props) {
   const colors = useTheme();
   const { scale, originX, originY } = planFrame(room, size, padding);
   if (scale <= 0) return null;
@@ -77,6 +89,7 @@ export function PlanDrawing({ room, pieces, size, padding, grid, selectedId, lab
             scale={scale}
             selected={piece.id === selectedId}
             label={labels ?? false}
+            severity={severities?.get(piece.id)}
           />
         ))}
         <Rect
@@ -96,13 +109,17 @@ function PieceShape({
   scale,
   selected,
   label: showLabels,
+  severity,
 }: {
   piece: LayoutPiece;
   scale: number;
   selected: boolean;
   label: boolean;
+  severity?: Severity;
 }) {
   const colors = useTheme();
+  const tint =
+    severity === 'error' ? colors.danger : severity === 'warning' ? colors.warning : colors.primary;
   const width = piece.widthMm * scale;
   const depth = piece.depthMm * scale;
   const bounds = pieceBounds(piece);
@@ -121,9 +138,9 @@ function PieceShape({
           y={-depth / 2}
           width={width}
           height={depth}
-          fill={colors.primary}
+          fill={tint}
           fillOpacity={selected ? 0.35 : 0.15}
-          stroke={colors.primary}
+          stroke={tint}
           strokeWidth={selected ? 2.5 : 1}
         />
         {/* The thicker edge marks the front, so 180° turns are visible. */}
@@ -132,7 +149,7 @@ function PieceShape({
           y1={depth / 2}
           x2={width / 2}
           y2={depth / 2}
-          stroke={colors.primary}
+          stroke={tint}
           strokeWidth={3}
         />
       </G>

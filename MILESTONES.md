@@ -44,11 +44,13 @@
 
 ## 5. Collision checks, clearance warnings and room features
 
-- [ ] Geometry module (rotated rectangles, SAT overlap, in-bounds, clearance) with tests
-- [ ] Walls drawn with thickness; doors (with swing arc) and windows placed on walls
-- [ ] Overlap and out-of-room warnings (red), clearance warnings (amber), incl. door swing
-- [ ] "Doesn't fit in this room" check when adding furniture
-- [ ] Warnings panel and configurable clearance distance
+- [~] Geometry module (rotated rectangles, SAT overlap, in-bounds, clearance) with tests
+- [ ] Walls drawn with thickness; doors (with swing arc) and windows placed on walls; pieces within ~25 cm in front of a door or window (or in a door's swing) shown amber
+- [~] Overlap and out-of-room warnings (red)
+- [~] "Doesn't fit in this room" check when adding furniture
+- [~] Warnings panel
+
+- [~] Duplicate a piece from the piece editor; furniture can be placed more than once in a layout (marked in the tray)
 
 ## 6. Visual identity
 

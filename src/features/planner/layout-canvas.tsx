@@ -3,6 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
+import { layoutWarnings, severityByPiece } from '@/domain/geometry';
 import { clampToRoom, pieceAt, snapToGrid, type Point, type RoomSize } from '@/domain/planner';
 import { spacing } from '@/ui';
 
@@ -68,6 +69,16 @@ export function LayoutCanvas({ room, pieces, selectedId, grid, snap, onSelect, o
     onFinalize: () => setDrag(null),
   });
 
+  // Checked against what's drawn, so problems show up live while dragging.
+  const shown = drag
+    ? pieces.map((piece) =>
+        piece.id === drag.piece.id
+          ? { ...piece, xMm: drag.position.x, yMm: drag.position.y }
+          : piece,
+      )
+    : pieces;
+  const severities = severityByPiece(layoutWarnings(shown, room));
+
   function onLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
     setSize({ width, height });
@@ -78,20 +89,13 @@ export function LayoutCanvas({ room, pieces, selectedId, grid, snap, onSelect, o
       <View style={styles.root} onLayout={onLayout} accessibilityLabel="Room plan">
         <PlanDrawing
           room={room}
-          pieces={
-            drag
-              ? pieces.map((piece) =>
-                  piece.id === drag.piece.id
-                    ? { ...piece, xMm: drag.position.x, yMm: drag.position.y }
-                    : piece,
-                )
-              : pieces
-          }
+          pieces={shown}
           size={size}
           padding={PADDING}
           grid={grid}
           selectedId={selectedId}
           labels
+          severities={severities}
         />
       </View>
     </GestureDetector>

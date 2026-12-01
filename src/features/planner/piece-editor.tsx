@@ -18,6 +18,8 @@ type Props = {
   units: UnitSystem;
   onChange: (piece: LayoutPiece) => void;
   onDelete: () => void;
+  /** Adds a copy of the piece next to it (same furniture, if it's linked). */
+  onDuplicate: () => void;
   onClose: () => void;
   /** Opens the furniture a linked piece was placed from. */
   onEditItem: (itemId: number) => void;
@@ -47,6 +49,7 @@ export function PieceEditor({
   units,
   onChange,
   onDelete,
+  onDuplicate,
   onClose,
   onEditItem,
   onSaveToFurniture,
@@ -187,8 +190,11 @@ export function PieceEditor({
         keyboardType="numbers-and-punctuation"
       />
       <View style={styles.actions}>
-        <Button label="Remove" variant="danger" onPress={onDelete} />
-        <View style={styles.actionsEnd}>
+        <View style={styles.actionGroup}>
+          <Button label="Remove" variant="danger" onPress={onDelete} />
+          <Button label="Duplicate" variant="secondary" onPress={onDuplicate} />
+        </View>
+        <View style={styles.actionGroup}>
           {itemId === null ? (
             <Button label="Save to Furniture" variant="secondary" onPress={onSaveToFurniture} />
           ) : null}
@@ -210,5 +216,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  actionsEnd: { flexDirection: 'row', gap: spacing.sm },
+  actionGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

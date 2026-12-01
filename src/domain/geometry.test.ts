@@ -1,0 +1,120 @@
+import {
+  corners,
+  fitsInRoom,
+  gapBetween,
+  layoutWarnings,
+  outsideRoom,
+  overlaps,
+  severityByPiece,
+} from './geometry';
+import type { PieceGeometry } from './planner';
+
+const room = { widthMm: 4000, lengthMm: 3000 };
+
+function piece(
+  xMm: number,
+  yMm: number,
+  widthMm = 1000,
+  depthMm = 500,
+  rotationDeg = 0,
+): PieceGeometry {
+  return { xMm, yMm, widthMm, depthMm, rotationDeg };
+}
+
+describe('corners', () => {
+  it('rotates clockwise around the centre', () => {
+    const points = corners(piece(0, 0, 1000, 500, 90)).map((p) => ({
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+    }));
+    expect(points).toEqual([
+      { x: 250, y: -500 },
+      { x: 250, y: 500 },
+      { x: -250, y: 500 },
+      { x: -250, y: -500 },
+    ]);
+  });
+});
+
+describe('overlaps', () => {
+  it('detects overlapping pieces', () => {
+    expect(overlaps(piece(1000, 1000), piece(1500, 1000))).toBe(true);
+  });
+
+  it('treats touching pieces as not overlapping', () => {
+    expect(overlaps(piece(1000, 1000), piece(2000, 1000))).toBe(false);
+  });
+
+  it('uses the rotated shape, not the bounding box', () => {
+    // Bounding boxes overlap, but a 45° square's corner doesn't reach the other square.
+    const diamond = piece(1000, 1000, 1000, 1000, 45);
+    const square = piece(1000 + 707 + 400, 1000 + 707 + 400, 1000, 1000);
+    expect(overlaps(diamond, square)).toBe(false);
+    expect(overlaps(diamond, piece(1000 + 900, 1000, 1000, 1000))).toBe(true);
+  });
+});
+
+describe('gapBetween', () => {
+  it('measures the shortest distance between edges', () => {
+    expect(gapBetween(piece(1000, 1000), piece(2300, 1000))).toBeCloseTo(300);
+  });
+
+  it('is 0 for overlapping pieces', () => {
+    expect(gapBetween(piece(1000, 1000), piece(1200, 1000))).toBe(0);
+  });
+
+  it('measures corner to corner diagonally', () => {
+    expect(gapBetween(piece(500, 250), piece(1800, 1150))).toBeCloseTo(500);
+  });
+});
+
+describe('outsideRoom', () => {
+  it('flags pieces sticking out of the room', () => {
+    expect(outsideRoom(piece(400, 1000), room)).toBe(true);
+    expect(outsideRoom(piece(500, 250), room)).toBe(false);
+  });
+});
+
+describe('fitsInRoom', () => {
+  it('accepts either orientation', () => {
+    expect(fitsInRoom({ widthMm: 3500, depthMm: 1000 }, room)).toBe(true);
+    expect(fitsInRoom({ widthMm: 1000, depthMm: 3500 }, room)).toBe(true);
+    expect(fitsInRoom({ widthMm: 4100, depthMm: 500 }, room)).toBe(false);
+    expect(fitsInRoom({ widthMm: 3500, depthMm: 3500 }, room)).toBe(false);
+  });
+});
+
+describe('layoutWarnings', () => {
+  const withId = (id: number, p: PieceGeometry) => ({ ...p, id });
+
+  it('reports overlapping pieces and pieces outside the room', () => {
+    const warnings = layoutWarnings(
+      [withId(1, piece(1000, 1000)), withId(2, piece(1500, 1000)), withId(3, piece(0, 2000))],
+      room,
+    );
+    expect(warnings).toEqual([
+      { kind: 'overlap', pieceIds: [1, 2] },
+      { kind: 'outside', pieceIds: [3] },
+    ]);
+  });
+
+  it('is happy with pieces pushed together and against the walls', () => {
+    const bed = withId(1, piece(500, 250));
+    const nightstand = withId(2, piece(1250, 250, 500, 500));
+    expect(layoutWarnings([bed, nightstand], room)).toEqual([]);
+  });
+});
+
+describe('severityByPiece', () => {
+  it('maps each involved piece to its severity', () => {
+    const map = severityByPiece([
+      { kind: 'overlap', pieceIds: [1, 2] },
+      { kind: 'outside', pieceIds: [3] },
+    ]);
+    expect([...map.entries()]).toEqual([
+      [1, 'error'],
+      [2, 'error'],
+      [3, 'error'],
+    ]);
+  });
+});

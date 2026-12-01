@@ -16,15 +16,18 @@ import {
   updatePiece,
   type Layout,
   type LayoutPiece,
+  type PieceInput,
 } from '@/db/layouts-repository';
 import { getRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
+import { layoutWarnings } from '@/domain/geometry';
 import { clampToRoom, gridFor, snapToGrid, type RoomSize } from '@/domain/planner';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
 import { LayoutCanvas } from '@/features/planner/layout-canvas';
 import { PieceEditor } from '@/features/planner/piece-editor';
 import { PlacementTray } from '@/features/planner/placement-tray';
+import { WarningsCard } from '@/features/planner/warnings-card';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
@@ -102,6 +105,18 @@ export default function LayoutEditorScreen() {
 
   const grid = gridFor(units);
   const selected = pieces.find((piece) => piece.id === selectedId) ?? null;
+  const warnings = layoutWarnings(pieces, size);
+  const selectedWarnings = selected
+    ? warnings.filter((warning) => warning.pieceIds.some((id) => id === selected.id))
+    : warnings;
+  const warningsCard = (
+    <WarningsCard
+      warnings={selectedWarnings}
+      pieces={pieces}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+    />
+  );
 
   // Every change is saved straight away; the canvas shows it before the write finishes.
   async function savePiece(next: LayoutPiece) {
@@ -115,14 +130,8 @@ export default function LayoutEditorScreen() {
     await deletePiece(db, piece);
   }
 
-  /** Adds a piece in the middle of the room, snapped if snapping is on, and selects it. */
-  async function place(input: {
-    itemId: number | null;
-    label: string;
-    widthMm: number;
-    depthMm: number;
-  }) {
-    const piece = { ...input, xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2, rotationDeg: 0 };
+  /** Saves a new piece at `piece`'s position (snapped if snapping is on) and selects it. */
+  async function insert(piece: PieceInput) {
     const centre = clampToRoom(
       snap === 'on' ? snapToGrid(piece, grid.stepMm) : { x: piece.xMm, y: piece.yMm },
       size!,
@@ -133,10 +142,32 @@ export default function LayoutEditorScreen() {
     setSelectedId(pieceId);
   }
 
-  const placedItemIds = new Set(pieces.map((piece) => piece.itemId));
-  const unplaced = (items ?? []).filter((item) => !placedItemIds.has(item.id));
-  const roomItems = unplaced.filter((item) => item.roomId === layout.roomId);
-  const otherItems = unplaced.filter((item) => item.roomId !== layout.roomId);
+  /** Adds a piece in the middle of the room. */
+  function place(input: {
+    itemId: number | null;
+    label: string;
+    widthMm: number;
+    depthMm: number;
+  }) {
+    return insert({ ...input, xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2, rotationDeg: 0 });
+  }
+
+  /** Adds a copy of the piece a little down and to the right of it, so both are visible. */
+  function duplicatePiece(piece: LayoutPiece) {
+    const { id: _id, layoutId: _layoutId, ...copy } = piece;
+    const offset = grid.stepMm * 2;
+    return insert({ ...copy, xMm: piece.xMm + offset, yMm: piece.yMm + offset });
+  }
+
+  const placedCounts = new Map<number, number>();
+  for (const piece of pieces) {
+    if (piece.itemId !== null) {
+      placedCounts.set(piece.itemId, (placedCounts.get(piece.itemId) ?? 0) + 1);
+    }
+  }
+  const allItems = items ?? [];
+  const roomItems = allItems.filter((item) => item.roomId === layout.roomId);
+  const otherItems = allItems.filter((item) => item.roomId !== layout.roomId);
 
   function editItem(itemId: number) {
     router.push({ pathname: '/items/edit', params: { id: itemId } });
@@ -170,33 +201,44 @@ export default function LayoutEditorScreen() {
   }
 
   const panel = selected ? (
-    <PieceEditor
-      key={JSON.stringify(selected)}
-      piece={selected}
-      room={size}
-      units={units}
-      onChange={savePiece}
-      onDelete={() => removePiece(selected)}
-      onClose={() => setSelectedId(null)}
-      onEditItem={editItem}
-      onSaveToFurniture={() => saveToFurniture(selected)}
-    />
+    <>
+      {selectedWarnings.length > 0 ? warningsCard : null}
+      <PieceEditor
+        key={JSON.stringify(selected)}
+        piece={selected}
+        room={size}
+        units={units}
+        onChange={savePiece}
+        onDelete={() => removePiece(selected)}
+        onDuplicate={() => duplicatePiece(selected)}
+        onClose={() => setSelectedId(null)}
+        onEditItem={editItem}
+        onSaveToFurniture={() => saveToFurniture(selected)}
+      />
+    </>
   ) : (
     <>
       <AppText variant="caption" muted>
         Tap a piece to select it, drag to move it. Changes save automatically.
       </AppText>
+      {pieces.length > 0 ? warningsCard : null}
       <PlacementTray
         roomName={data.roomName}
         roomItems={roomItems}
         otherItems={otherItems}
+        placedCounts={placedCounts}
+        room={size}
         units={units}
         onPlace={(item) =>
           place({ itemId: item.id, label: item.name, widthMm: item.widthMm, depthMm: item.depthMm })
         }
         onAddSize={(item) => editItem(item.id)}
       />
-      <AddPieceForm units={units} onAdd={(input) => place({ ...input, itemId: null })} />
+      <AddPieceForm
+        units={units}
+        room={size}
+        onAdd={(input) => place({ ...input, itemId: null })}
+      />
       <Card>
         <AppText variant="heading">Layout</AppText>
         <InlineInput value={layout.name} buttonLabel="Rename" onSubmit={rename} />
