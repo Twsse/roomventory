@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { radius, spacing } from '../theme';
 import { useTheme } from '../use-theme';
 import { AppText } from './app-text';
+import { ScalePressable } from './scale-pressable';
 
 type Props = {
   label: string;
@@ -21,19 +22,19 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Props)
         : colors.surfaceMuted;
   const text = variant === 'secondary' ? colors.text : colors.primaryText;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: background, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
       ]}>
       <AppText variant="label" style={{ color: text }}>
         {label}
       </AppText>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

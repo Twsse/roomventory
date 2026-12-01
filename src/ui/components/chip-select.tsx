@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '../theme';
 import { useTheme } from '../use-theme';
 import { AppText } from './app-text';
+import { ScalePressable } from './scale-pressable';
 
 type Option<T> = { value: T; label: string };
 
@@ -24,7 +25,7 @@ export function ChipSelect<T extends string | number | null>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <ScalePressable
             key={String(option.value)}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
@@ -39,7 +40,7 @@ export function ChipSelect<T extends string | number | null>({
             <AppText variant="label" style={{ color: selected ? colors.primaryText : colors.text }}>
               {option.label}
             </AppText>
-          </Pressable>
+          </ScalePressable>
         );
       })}
     </View>

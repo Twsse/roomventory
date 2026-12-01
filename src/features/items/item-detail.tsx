@@ -47,7 +47,11 @@ export function ItemDetail({ id, onDeleted, standalone }: Props) {
     return (
       <>
         {standalone ? <Stack.Screen options={{ title: 'Furniture' }} /> : null}
-        <EmptyState title="Furniture not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="Furniture not found"
+          message="It may have been deleted."
+        />
       </>
     );
   }

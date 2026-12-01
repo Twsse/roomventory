@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { LayoutWithPieces } from '@/db/layouts-repository';
 import type { Opening } from '@/domain/openings';
 import type { RoomSize } from '@/domain/planner';
-import { AppText, radius, spacing, useTheme, type AccentColor } from '@/ui';
+import { AppText, radius, ScalePressable, spacing, useTheme, type AccentColor } from '@/ui';
 
 import { PlanDrawing, WALL_PX } from './plan-drawing';
 
@@ -28,7 +28,7 @@ function Tile({
 }) {
   const colors = useTheme();
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
@@ -50,7 +50,7 @@ function Tile({
         style={dashed ? { color: colors.primary } : undefined}>
         {label}
       </AppText>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

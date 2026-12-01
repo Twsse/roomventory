@@ -25,6 +25,7 @@ export default function ListsScreen() {
       />
       {lists?.length === 0 ? (
         <EmptyState
+          icon="list-outline"
           title="No lists yet"
           message="Keep track of things that aren't furniture: TV specs, lightbulb types, shoe sizes, warranties…"
         />

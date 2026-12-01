@@ -1,6 +1,7 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
@@ -46,6 +47,7 @@ import {
   Card,
   ColorDot,
   confirmDestructive,
+  enterFade,
   EmptyState,
   InlineInput,
   keyboardAwareScrollProps,
@@ -118,11 +120,21 @@ export default function LayoutEditorScreen() {
         <Stack.Screen options={{ title: layout?.name ?? 'Layout' }} />
         {layout ? (
           <EmptyState
+            icon="resize-outline"
             title="Set the room size first"
-            message={`Open ${data.roomName} and enter its width and length to plan this layout.`}
+            message={`Enter ${data.roomName}'s width and length to plan this layout.`}
+            action={{
+              label: 'Set size',
+              onPress: () =>
+                router.push({ pathname: '/rooms/edit', params: { id: String(layout.roomId) } }),
+            }}
           />
         ) : (
-          <EmptyState title="Layout not found" message="It may have been deleted." />
+          <EmptyState
+            icon="help-circle-outline"
+            title="Layout not found"
+            message="It may have been deleted."
+          />
         )}
       </Screen>
     );
@@ -377,7 +389,19 @@ export default function LayoutEditorScreen() {
           {...keyboardAwareScrollProps}
           style={wide ? styles.sidePanel : styles.bottomPanel}
           contentContainerStyle={styles.panelContent}>
-          {panel}
+          {/* Keyed by what is selected (not its values), so it fades only when that changes. */}
+          <Animated.View
+            key={
+              selectedOpening
+                ? `opening-${selectedOpening.id}`
+                : selected
+                  ? `piece-${selected.id}`
+                  : 'layout'
+            }
+            entering={enterFade}
+            style={styles.panelContent}>
+            {panel}
+          </Animated.View>
         </ScrollView>
       </View>
     </Screen>

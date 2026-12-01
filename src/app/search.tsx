@@ -77,6 +77,7 @@ export default function SearchScreen() {
       ) : null}
       {results.length === 0 ? (
         <EmptyState
+          icon="search-outline"
           title="Nothing found"
           message={
             data.items.length + data.entries.length === 0

@@ -28,7 +28,11 @@ export function EntryDetail({ id, onDeleted, standalone, hideList }: Props) {
     return (
       <>
         {standalone ? <Stack.Screen options={{ title: 'Entry' }} /> : null}
-        <EmptyState title="Entry not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="Entry not found"
+          message="It may have been deleted."
+        />
       </>
     );
   }

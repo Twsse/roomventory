@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { accentLabel, accentNames, spacing, type AccentName } from '../theme';
 import { useAccents, useTheme } from '../use-theme';
+import { ScalePressable } from './scale-pressable';
 
 type Props = {
   value: AccentName;
@@ -20,22 +21,19 @@ export function AccentPicker({ value, onChange }: Props) {
       {accentNames.map((name) => {
         const selected = name === value;
         return (
-          <Pressable
+          <ScalePressable
             key={name}
             accessibilityRole="radio"
             accessibilityLabel={accentLabel(name)}
             accessibilityState={{ selected }}
             hitSlop={4}
             onPress={() => onChange(name)}
-            style={({ pressed }) => [
-              styles.ring,
-              { borderColor: selected ? colors.text : 'transparent' },
-              pressed && { opacity: 0.7 },
-            ]}>
+            style={[styles.ring, { borderColor: selected ? colors.text : 'transparent' }]}
+            scaleTo={0.9}>
             <View style={[styles.swatch, { backgroundColor: accents[name].base }]}>
               {selected ? <Ionicons name="checkmark" size={20} color={colors.surface} /> : null}
             </View>
-          </Pressable>
+          </ScalePressable>
         );
       })}
     </View>

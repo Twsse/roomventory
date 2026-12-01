@@ -65,6 +65,7 @@ export default function PlannerScreen() {
       />
       {data?.rooms.length === 0 ? (
         <EmptyState
+          icon="grid-outline"
           title="No rooms yet"
           message="Add a room, set its size, and plan where your furniture goes."
         />

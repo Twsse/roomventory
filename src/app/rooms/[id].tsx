@@ -45,7 +45,11 @@ export default function RoomScreen() {
     return (
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'Room' }} />
-        <EmptyState title="Room not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="Room not found"
+          message="It may have been deleted."
+        />
       </Screen>
     );
   }

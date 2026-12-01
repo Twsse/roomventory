@@ -88,7 +88,11 @@ export default function EditItemScreen() {
     return (
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'Edit furniture' }} />
-        <EmptyState title="Furniture not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="Furniture not found"
+          message="It may have been deleted."
+        />
       </Screen>
     );
   }

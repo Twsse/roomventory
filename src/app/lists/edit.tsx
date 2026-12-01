@@ -55,7 +55,11 @@ export default function EditListScreen() {
     return (
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'Edit list' }} />
-        <EmptyState title="List not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="List not found"
+          message="It may have been deleted."
+        />
       </Screen>
     );
   }

@@ -64,7 +64,11 @@ export default function EditRoomScreen() {
     return (
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'Edit room' }} />
-        <EmptyState title="Room not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="Room not found"
+          message="It may have been deleted."
+        />
       </Screen>
     );
   }

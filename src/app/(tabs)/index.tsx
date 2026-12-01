@@ -29,6 +29,7 @@ export default function FurnitureScreen() {
       <Screen>
         {addButton}
         <EmptyState
+          icon="bed-outline"
           title="No furniture yet"
           message="Add your furniture with its measurements, so you can place it in room layouts later."
         />
@@ -82,6 +83,7 @@ export default function FurnitureScreen() {
       {addButton}
       <SplitView
         list={list}
+        detailKey={shownId}
         detail={
           <ItemDetail
             key={shownId}

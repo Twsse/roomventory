@@ -34,7 +34,11 @@ export default function ListScreen() {
     return (
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'List' }} />
-        <EmptyState title="List not found" message="It may have been deleted." />
+        <EmptyState
+          icon="help-circle-outline"
+          title="List not found"
+          message="It may have been deleted."
+        />
       </Screen>
     );
   }
@@ -101,9 +105,14 @@ export default function ListScreen() {
       <Stack.Screen options={{ title: list.name, headerRight: editButton }} />
       <SplitView
         list={content}
+        detailKey={shownId ?? 'none'}
         detail={
           shownId === null ? (
-            <EmptyState title="No entry selected" message="Add an entry to see it here." />
+            <EmptyState
+              icon="list-outline"
+              title="No entry selected"
+              message="Add an entry to see it here."
+            />
           ) : (
             <EntryDetail
               key={shownId}

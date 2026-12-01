@@ -95,6 +95,7 @@ export default function EditEntryScreen() {
       <Screen scroll={false}>
         <Stack.Screen options={{ title: 'Entry' }} />
         <EmptyState
+          icon={found ? 'list-outline' : 'help-circle-outline'}
           title={found ? 'No lists yet' : 'Entry not found'}
           message={found ? 'Create a list first.' : 'It may have been deleted.'}
         />
