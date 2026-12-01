@@ -6,30 +6,28 @@ import { useDb } from '@/db/database-provider';
 import { listItems } from '@/db/items-repository';
 import { createLayout, listLayouts } from '@/db/layouts-repository';
 import { listEntries } from '@/db/lists-repository';
-import { deleteRoom, getRoom, renameRoom, setRoomColor, setRoomSize } from '@/db/rooms-repository';
-import type { AccentName } from '@/domain/colors';
+import { getRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
+import { formatDimensions } from '@/domain/units';
 import { formatItemSize } from '@/features/items/format';
-import { RoomSizeForm } from '@/features/rooms/room-size-form';
+import { RowThumbnail } from '@/features/photos/row-thumbnail';
 import { useSettings } from '@/features/settings/settings-context';
 import {
-  AccentPicker,
   AppText,
-  Button,
-  Card,
-  confirmDestructive,
+  ColorDot,
   EmptyState,
-  InlineInput,
+  HeaderButton,
   ListRow,
   ListSection,
   Screen,
+  spacing,
 } from '@/ui';
 
 export default function RoomScreen() {
   const db = useDb();
   const { settings } = useSettings();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { data, reload } = useFocusQuery(
+  const { data } = useFocusQuery(
     useCallback(async () => {
       const room = await getRoom(db, id);
       if (!room) return { room, items: [], entries: [], layouts: [] };
@@ -56,60 +54,40 @@ export default function RoomScreen() {
   const hasSize = room.widthMm !== null && room.lengthMm !== null;
   const layoutCount = data.layouts.length;
 
-  async function rename(name: string) {
-    await renameRoom(db, room.id, name);
-    await reload();
+  function openEdit() {
+    router.push({ pathname: '/rooms/edit', params: { id: String(room.id) } });
   }
 
-  async function changeColor(color: AccentName) {
-    await setRoomColor(db, room.id, color);
-    await reload();
-  }
-
-  async function saveSize(widthMm: number | null, lengthMm: number | null) {
-    await setRoomSize(db, room.id, widthMm, lengthMm);
-    await reload();
-  }
+  const editButton = () => <HeaderButton label="Edit" onPress={openEdit} />;
 
   async function addLayout() {
     const layoutId = await createLayout(db, room.id, `Layout ${layoutCount + 1}`);
     router.push({ pathname: '/layouts/[id]', params: { id: layoutId } });
   }
 
-  async function remove() {
-    const confirmed = await confirmDestructive(
-      `Delete ${room.name}?`,
-      'Its layouts are deleted too. Furniture and list entries in this room are kept, without a room.',
-      'Delete',
-    );
-    if (!confirmed) return;
-    await deleteRoom(db, room.id);
-    router.back();
-  }
-
   return (
     <Screen>
-      <Stack.Screen options={{ title: room.name }} />
-      <Card>
-        <AppText variant="heading">Name</AppText>
-        <InlineInput value={room.name} buttonLabel="Rename" onSubmit={rename} />
-      </Card>
-      <Card>
-        <AppText variant="heading">Colour</AppText>
+      <Stack.Screen options={{ title: room.name, headerRight: editButton }} />
+      <View style={styles.summary}>
+        <ColorDot color={room.color} size={12} />
         <AppText variant="caption" muted>
-          Marks this room on furniture, list entries and in the Planner.
+          {room.widthMm !== null && room.lengthMm !== null
+            ? formatDimensions(room.widthMm, room.lengthMm, settings.units)
+            : 'No size yet'}
         </AppText>
-        <AccentPicker value={room.color} onChange={changeColor} />
-      </Card>
-      <RoomSizeForm room={room} onSave={saveSize} />
+      </View>
       <ListSection
         title="Layouts"
         emptyText={
           hasSize
             ? 'Plan where furniture goes. Make several layouts to compare ideas.'
-            : 'Set the room size above to start planning layouts.'
+            : "Set the room's width and length to start planning layouts."
         }
-        action={hasSize ? { label: 'New layout', onPress: addLayout } : undefined}>
+        action={
+          hasSize
+            ? { label: 'New layout', onPress: addLayout }
+            : { label: 'Set size', onPress: openEdit }
+        }>
         {data.layouts.map((layout) => (
           <ListRow
             key={layout.id}
@@ -131,6 +109,7 @@ export default function RoomScreen() {
         {data.items.map((item) => (
           <ListRow
             key={item.id}
+            leading={<RowThumbnail photoUri={item.photoUri} name={item.name} color={null} />}
             title={item.name}
             subtitle={item.locationDetail || undefined}
             detail={formatItemSize(item, settings.units) || undefined}
@@ -145,6 +124,9 @@ export default function RoomScreen() {
         {data.entries.map((entry) => (
           <ListRow
             key={entry.id}
+            leading={
+              <RowThumbnail photoUri={entry.photoUri} name={entry.name} color={entry.listColor} />
+            }
             title={entry.name}
             subtitle={entry.listName}
             divider
@@ -152,13 +134,10 @@ export default function RoomScreen() {
           />
         ))}
       </ListSection>
-      <View style={styles.actions}>
-        <Button label="Delete room" variant="danger" onPress={remove} />
-      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { alignItems: 'flex-start' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

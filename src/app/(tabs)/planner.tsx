@@ -109,7 +109,13 @@ export default function PlannerScreen() {
                 <AppText variant="caption" muted style={styles.grow}>
                   Set the room&apos;s width and length to start planning.
                 </AppText>
-                <Button label="Set size" variant="secondary" onPress={() => openRoom(room)} />
+                <Button
+                  label="Set size"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({ pathname: '/rooms/edit', params: { id: String(room.id) } })
+                  }
+                />
               </View>
             )}
           </Card>

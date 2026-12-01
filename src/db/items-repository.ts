@@ -17,6 +17,8 @@ export type Item = {
   widthMm: number | null;
   depthMm: number | null;
   heightMm: number | null;
+  /** The first photo's stored value, or null without photos. */
+  photoUri: string | null;
 };
 
 /** Everything the user can edit on an item. */
@@ -44,11 +46,14 @@ type ItemRow = {
   width_mm: number | null;
   depth_mm: number | null;
   height_mm: number | null;
+  photo_uri: string | null;
 };
 
 const SELECT_ITEMS = `
   SELECT i.id, i.room_id, r.name AS room_name, r.color AS room_color, i.category, i.name, i.location_detail,
-         i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm
+         i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm,
+         (SELECT p.uri FROM item_photos p WHERE p.item_id = i.id
+           ORDER BY p.sort_order, p.id LIMIT 1) AS photo_uri
     FROM items i
     LEFT JOIN rooms r ON r.id = i.room_id`;
 
@@ -66,6 +71,7 @@ function toItem(row: ItemRow): Item {
     widthMm: row.width_mm,
     depthMm: row.depth_mm,
     heightMm: row.height_mm,
+    photoUri: row.photo_uri,
   };
 }
 

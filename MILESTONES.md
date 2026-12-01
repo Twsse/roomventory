@@ -56,8 +56,9 @@
 
 - [x] Richer palette in `theme.ts`: warm neutrals plus a few interior-style accents (light and dark)
 - [x] Room colours, shown on room cards, furniture rows and in the planner
-- [ ] List icons and colours, so the Lists tab reads as collections
-- [ ] Photo thumbnails on furniture/entry rows, category icon fallback, optional photo grid
+- [x] List colours with initials tiles, so the Lists tab reads as collections; edit screens for lists and rooms
+- [x] Photo thumbnails on furniture/entry rows, initials fallback
+- [ ] Optional photo grid view for furniture
 - [ ] Display font for titles (expo-font), system font for body text
 - [ ] Softer depth: card shadows, larger radii, more spacing between sections
 - [ ] Subtle motion with Reanimated (press feedback, list fade-in, panel transitions)
@@ -93,3 +94,4 @@
 - Non-rectangular rooms (L-shapes)
 - Pieces drawn with the item's photo
 - Simple 3D preview of a layout
+- List tiles as a small collage of their entries' photos

@@ -17,6 +17,7 @@ function item(overrides: Partial<Item>): Item {
     widthMm: null,
     depthMm: null,
     heightMm: null,
+    photoUri: null,
     ...overrides,
   };
 }
@@ -26,12 +27,14 @@ function entry(overrides: Partial<ListEntry>): ListEntry {
     id: 1,
     listId: 1,
     listName: 'Tech',
+    listColor: 'sage',
     roomId: null,
     roomName: null,
     roomColor: null,
     name: 'Entry',
     notes: '',
     fields: [],
+    photoUri: null,
     ...overrides,
   };
 }

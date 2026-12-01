@@ -7,17 +7,9 @@ import { listItems } from '@/db/items-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatItemPlace, formatItemSize } from '@/features/items/format';
 import { ItemDetail } from '@/features/items/item-detail';
+import { RowThumbnail } from '@/features/photos/row-thumbnail';
 import { useSettings } from '@/features/settings/settings-context';
-import {
-  Button,
-  Card,
-  ColorDot,
-  EmptyState,
-  ListRow,
-  Screen,
-  SplitView,
-  useBreakpoint,
-} from '@/ui';
+import { Button, Card, EmptyState, ListRow, Screen, SplitView, useBreakpoint } from '@/ui';
 
 export default function FurnitureScreen() {
   const db = useDb();
@@ -53,7 +45,14 @@ export default function FurnitureScreen() {
       {items.map((item, index) => (
         <ListRow
           key={item.id}
-          leading={<ColorDot color={item.roomColor} />}
+          leading={
+            <RowThumbnail
+              photoUri={item.photoUri}
+              name={item.name}
+              color={null}
+              roomColor={item.roomColor}
+            />
+          }
           title={item.name}
           subtitle={formatItemPlace(item) || undefined}
           detail={formatItemSize(item, settings.units) || undefined}

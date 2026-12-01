@@ -21,3 +21,5 @@ export * from './keyboard';
 export * from './use-keyboard-overlap';
 export * from './components/color-dot';
 export * from './components/accent-picker';
+export * from './components/monogram-tile';
+export * from './components/header-button';

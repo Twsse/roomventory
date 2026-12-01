@@ -1,8 +1,8 @@
 /**
  * @jest-environment node
  */
-import { createItem, deleteItem } from './items-repository';
-import { createEntry, createList, deleteList } from './lists-repository';
+import { createItem, deleteItem, getItem } from './items-repository';
+import { createEntry, createList, deleteList, getEntry } from './lists-repository';
 import { migrate } from './migrations';
 import { addPhoto, deletePhoto, listAllPhotoUris, listPhotos } from './photos-repository';
 import { createTestDb } from './testing/test-db';
@@ -46,8 +46,12 @@ describe('photos repository', () => {
     ]);
     expect((await listPhotos(db, entry)).map((p) => p.uri)).toEqual(['data:image/jpeg;base64,xyz']);
 
+    expect((await getItem(db, itemId))?.photoUri).toBe('photos/a.jpg');
+    expect((await getEntry(db, entryId))?.photoUri).toBe('data:image/jpeg;base64,xyz');
+
     await deletePhoto(db, 'item', first);
     expect((await listPhotos(db, item)).map((p) => p.uri)).toEqual(['photos/b.jpg']);
+    expect((await getItem(db, itemId))?.photoUri).toBe('photos/b.jpg');
     db.close();
   });
 

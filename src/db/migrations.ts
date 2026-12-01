@@ -141,6 +141,13 @@ export const migrations: readonly string[] = [
     WHEN 0 THEN 'terracotta' WHEN 1 THEN 'ochre' WHEN 2 THEN 'sage' WHEN 3 THEN 'teal'
     WHEN 4 THEN 'blue' WHEN 5 THEN 'plum' WHEN 6 THEN 'rose' ELSE 'walnut' END;
   `,
+  // 6: a colour per list (an accent name); existing lists get one in turn
+  `
+  ALTER TABLE lists ADD COLUMN color TEXT NOT NULL DEFAULT 'sage';
+  UPDATE lists SET color = CASE (id - 1) % 8
+    WHEN 0 THEN 'terracotta' WHEN 1 THEN 'ochre' WHEN 2 THEN 'sage' WHEN 3 THEN 'teal'
+    WHEN 4 THEN 'blue' WHEN 5 THEN 'plum' WHEN 6 THEN 'rose' ELSE 'walnut' END;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

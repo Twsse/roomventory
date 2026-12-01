@@ -116,6 +116,7 @@ describe('items repository', () => {
       widthMm: 800,
       depthMm: 300,
       heightMm: null,
+      photoUri: null,
     });
     db.close();
   });

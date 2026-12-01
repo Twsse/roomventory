@@ -12,6 +12,7 @@ import {
   listEntries,
   listLists,
   renameList,
+  setListColor,
   updateEntry,
   type ListEntryInput,
 } from './lists-repository';
@@ -37,11 +38,18 @@ describe('lists repository', () => {
     await createEntry(db, entry(tech));
     await renameList(db, bulbs, 'Lightbulbs');
 
-    expect(await getList(db, tech)).toEqual({ id: tech, name: 'Tech' });
+    expect(await getList(db, tech)).toEqual({
+      id: tech,
+      name: 'Tech',
+      color: 'terracotta',
+    });
     expect(await listLists(db)).toEqual([
-      { id: bulbs, name: 'Lightbulbs', entryCount: 0 },
-      { id: tech, name: 'Tech', entryCount: 1 },
+      { id: bulbs, name: 'Lightbulbs', color: 'ochre', entryCount: 0 },
+      { id: tech, name: 'Tech', color: 'terracotta', entryCount: 1 },
     ]);
+
+    await setListColor(db, tech, 'plum');
+    expect(await getList(db, tech)).toMatchObject({ color: 'plum' });
     await expect(createList(db, ' ')).rejects.toThrow(/empty/);
     db.close();
   });
@@ -67,12 +75,14 @@ describe('lists repository', () => {
       id,
       listId: list,
       listName: 'Tech',
+      listColor: 'terracotta',
       roomId: room,
       roomName: 'Living room',
       roomColor: 'terracotta',
       name: 'TV',
       notes: 'Bought 2024',
       fields: [{ label: 'Model', value: 'LG C3 55"' }],
+      photoUri: null,
     });
     db.close();
   });

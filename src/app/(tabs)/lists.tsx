@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { useDb } from '@/db/database-provider';
 import { createList, listLists } from '@/db/lists-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
-import { Card, EmptyState, InlineInput, ListRow, Screen } from '@/ui';
+import { Card, EmptyState, InlineInput, ListRow, MonogramTile, Screen } from '@/ui';
 
 export default function ListsScreen() {
   const db = useDb();
@@ -34,8 +34,9 @@ export default function ListsScreen() {
           {lists.map((list, index) => (
             <ListRow
               key={list.id}
+              leading={<MonogramTile name={list.name} color={list.color} />}
               title={list.name}
-              detail={String(list.entryCount)}
+              subtitle={list.entryCount === 1 ? '1 entry' : `${list.entryCount} entries`}
               divider={index > 0}
               onPress={() => router.push({ pathname: '/lists/[id]', params: { id: list.id } })}
             />
