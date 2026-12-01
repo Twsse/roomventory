@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { createLayout, listAllLayoutsWithPieces } from '@/db/layouts-repository';
+import { listAllOpenings } from '@/db/openings-repository';
 import { createRoom, listRooms, type RoomSummary } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatDimensions } from '@/domain/units';
@@ -25,8 +26,12 @@ export default function PlannerScreen() {
   const { settings } = useSettings();
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
-      const [rooms, layouts] = await Promise.all([listRooms(db), listAllLayoutsWithPieces(db)]);
-      return { rooms, layouts };
+      const [rooms, layouts, openings] = await Promise.all([
+        listRooms(db),
+        listAllLayoutsWithPieces(db),
+        listAllOpenings(db),
+      ]);
+      return { rooms, layouts, openings };
     }, [db]),
   );
 
@@ -54,6 +59,7 @@ export default function PlannerScreen() {
       ) : null}
       {data?.rooms.map((room) => {
         const layouts = data.layouts.filter((layout) => layout.roomId === room.id);
+        const openings = data.openings.filter((opening) => opening.roomId === room.id);
         const size =
           room.widthMm !== null && room.lengthMm !== null
             ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
@@ -78,6 +84,7 @@ export default function PlannerScreen() {
                     key={layout.id}
                     layout={layout}
                     room={size}
+                    openings={openings}
                     onPress={() => openLayout(layout.id)}
                   />
                 ))}

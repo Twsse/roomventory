@@ -19,10 +19,14 @@ function describe(warning: PlanWarning, name: (id: number) => string) {
       return `${name(warning.pieceIds[0])} overlaps ${name(warning.pieceIds[1])}`;
     case 'outside':
       return `${name(warning.pieceIds[0])} sticks out of the room`;
+    case 'blocks-opening':
+      return warning.opening.kind === 'door'
+        ? `${name(warning.pieceIds[0])} is in the way of the door on the ${warning.opening.wall} wall`
+        : `${name(warning.pieceIds[0])} is right in front of the window on the ${warning.opening.wall} wall`;
   }
 }
 
-/** Lists overlapping pieces and pieces outside the room; tap one to select the piece. */
+/** Lists overlapping pieces, pieces outside the room and pieces blocking openings; tap one to select the piece. */
 export function WarningsCard({ warnings, pieces, selectedId, onSelect }: Props) {
   const colors = useTheme();
   const name = (id: number) => pieces.find((piece) => piece.id === id)?.label ?? 'A piece';
@@ -32,7 +36,7 @@ export function WarningsCard({ warnings, pieces, selectedId, onSelect }: Props) 
       <AppText variant="heading">Checks</AppText>
       {warnings.length === 0 ? (
         <AppText variant="caption" muted>
-          No overlaps, and everything is inside the room.
+          Nothing overlaps, sticks out, or blocks a door or window.
         </AppText>
       ) : (
         warnings.map((warning, index) => {

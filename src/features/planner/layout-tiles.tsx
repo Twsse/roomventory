@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LayoutWithPieces } from '@/db/layouts-repository';
+import type { Opening } from '@/domain/openings';
 import type { RoomSize } from '@/domain/planner';
 import { AppText, radius, spacing, useTheme } from '@/ui';
 
@@ -53,15 +54,23 @@ function Tile({
 export function LayoutTile({
   layout,
   room,
+  openings,
   onPress,
 }: {
   layout: LayoutWithPieces;
   room: RoomSize;
+  openings?: readonly Opening[];
   onPress: () => void;
 }) {
   return (
     <Tile label={layout.name} accessibilityLabel={`Open layout ${layout.name}`} onPress={onPress}>
-      <PlanDrawing room={room} pieces={layout.pieces} size={THUMBNAIL} padding={spacing.sm} />
+      <PlanDrawing
+        room={room}
+        pieces={layout.pieces}
+        openings={openings}
+        size={THUMBNAIL}
+        padding={spacing.sm}
+      />
     </Tile>
   );
 }

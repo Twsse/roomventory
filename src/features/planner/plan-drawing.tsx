@@ -1,19 +1,28 @@
-import { G, Line, Rect, Svg, Text as SvgText } from 'react-native-svg';
+import { G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import type { Severity } from '@/domain/geometry';
-import { fitScale, pieceBounds, type RoomSize } from '@/domain/planner';
+import { doorSwing, openingFrame, WALL_THICKNESS_MM, type Opening } from '@/domain/openings';
+import { fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
 import { typography, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
 
-/** Where the room sits in a viewport: pixels per mm, and the room's top-left corner. */
+/**
+ * Where the room sits in a viewport: pixels per mm, and the room's inner top-left corner.
+ * The walls around the room are fitted in too.
+ */
 export function planFrame(
   room: RoomSize,
   size: { width: number; height: number },
   padding: number,
 ): { scale: number; originX: number; originY: number } {
-  const scale = fitScale(room, size, padding);
+  const walls = WALL_THICKNESS_MM * 2;
+  const scale = fitScale(
+    { widthMm: room.widthMm + walls, lengthMm: room.lengthMm + walls },
+    size,
+    padding,
+  );
   return {
     scale,
     originX: (size.width - room.widthMm * scale) / 2,
@@ -24,11 +33,14 @@ export function planFrame(
 type Props = {
   room: RoomSize;
   pieces: LayoutPiece[];
+  /** Doors and windows in the walls. */
+  openings?: readonly Opening[];
   size: { width: number; height: number };
   padding: number;
   /** Draws a grid when set. */
   grid?: { stepMm: number; majorEvery: number };
   selectedId?: number | null;
+  selectedOpeningId?: number | null;
   labels?: boolean;
   /** Pieces with problems, drawn red (error) or amber (warning). */
   severities?: Map<number, Severity>;
@@ -38,10 +50,12 @@ type Props = {
 export function PlanDrawing({
   room,
   pieces,
+  openings = [],
   size,
   padding,
   grid,
   selectedId,
+  selectedOpeningId,
   labels,
   severities,
 }: Props) {
@@ -82,6 +96,16 @@ export function PlanDrawing({
       <G transform={`translate(${originX} ${originY})`}>
         <Rect width={px(room.widthMm)} height={px(room.lengthMm)} fill={colors.surface} />
         {gridLines}
+        {openings.map((opening) => (
+          <OpeningShape
+            key={opening.id}
+            layer="swing"
+            opening={opening}
+            room={room}
+            scale={scale}
+            selected={opening.id === selectedOpeningId}
+          />
+        ))}
         {pieces.map((piece) => (
           <PieceShape
             key={piece.id}
@@ -92,15 +116,100 @@ export function PlanDrawing({
             severity={severities?.get(piece.id)}
           />
         ))}
-        <Rect
-          width={px(room.widthMm)}
-          height={px(room.lengthMm)}
-          fill="none"
-          stroke={colors.text}
-          strokeWidth={labels ? 2 : 1}
-        />
+        <Path d={wallPath(room, scale)} fill={colors.textMuted} fillRule="evenodd" />
+        {openings.map((opening) => (
+          <OpeningShape
+            key={opening.id}
+            layer="wall"
+            opening={opening}
+            room={room}
+            scale={scale}
+            selected={opening.id === selectedOpeningId}
+          />
+        ))}
       </G>
     </Svg>
+  );
+}
+
+/** The walls as a band around the room: the outer outline with the room cut out. */
+function wallPath(room: RoomSize, scale: number): string {
+  const t = WALL_THICKNESS_MM * scale;
+  const w = room.widthMm * scale;
+  const l = room.lengthMm * scale;
+  return `M${-t},${-t} H${w + t} V${l + t} H${-t} Z M0,0 H${w} V${l} H0 Z`;
+}
+
+/**
+ * A door or window. The "swing" layer (drawn under the furniture) has a door's open leaf
+ * and arc; the "wall" layer (drawn over the walls) cuts the gap and marks windows.
+ */
+function OpeningShape({
+  layer,
+  opening,
+  room,
+  scale,
+  selected,
+}: {
+  layer: 'swing' | 'wall';
+  opening: Opening;
+  room: RoomSize;
+  scale: number;
+  selected: boolean;
+}) {
+  const colors = useTheme();
+  const stroke = selected ? colors.primary : colors.text;
+  const points = (list: Point[]) => list.map((p) => `${p.x * scale},${p.y * scale}`).join(' ');
+  const { start, end, inward } = openingFrame(opening, room);
+  const out = (p: Point, mm: number) => ({ x: p.x - inward.x * mm, y: p.y - inward.y * mm });
+
+  if (layer === 'swing') {
+    if (opening.kind !== 'door') return null;
+    const [hinge, ...arc] = doorSwing(opening, room, 16);
+    return (
+      <G>
+        <Polyline
+          points={points(arc)}
+          fill="none"
+          stroke={stroke}
+          strokeOpacity={0.6}
+          strokeDasharray="4 3"
+          strokeWidth={1}
+        />
+        <Polyline
+          points={points([hinge, arc[arc.length - 1]])}
+          stroke={stroke}
+          strokeWidth={selected ? 3 : 2}
+        />
+      </G>
+    );
+  }
+
+  const half = WALL_THICKNESS_MM / 2;
+  return (
+    <G>
+      <Polygon
+        points={points([start, end, out(end, WALL_THICKNESS_MM), out(start, WALL_THICKNESS_MM)])}
+        fill={colors.surface}
+        stroke={selected ? colors.primary : 'none'}
+        strokeWidth={2}
+      />
+      {opening.kind === 'window' ? (
+        <>
+          <Polyline points={points([start, end])} stroke={stroke} strokeWidth={1} />
+          <Polyline
+            points={points([out(start, half), out(end, half)])}
+            stroke={stroke}
+            strokeWidth={1}
+          />
+          <Polyline
+            points={points([out(start, WALL_THICKNESS_MM), out(end, WALL_THICKNESS_MM)])}
+            stroke={stroke}
+            strokeWidth={1}
+          />
+        </>
+      ) : null}
+    </G>
   );
 }
 

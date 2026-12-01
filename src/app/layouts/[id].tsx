@@ -18,13 +18,23 @@ import {
   type LayoutPiece,
   type PieceInput,
 } from '@/db/layouts-repository';
+import { addOpening, deleteOpening, listOpenings, updateOpening } from '@/db/openings-repository';
 import { getRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { layoutWarnings } from '@/domain/geometry';
+import {
+  centredOffset,
+  DEFAULT_DOOR_WIDTH_MM,
+  DEFAULT_WINDOW_WIDTH_MM,
+  fitToWall,
+  type Opening,
+} from '@/domain/openings';
 import { clampToRoom, gridFor, snapToGrid, type RoomSize } from '@/domain/planner';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
 import { LayoutCanvas } from '@/features/planner/layout-canvas';
+import { OpeningEditor } from '@/features/planner/opening-editor';
+import { OpeningsCard } from '@/features/planner/openings-card';
 import { PieceEditor } from '@/features/planner/piece-editor';
 import { PlacementTray } from '@/features/planner/placement-tray';
 import { WarningsCard } from '@/features/planner/warnings-card';
@@ -57,7 +67,10 @@ export default function LayoutEditorScreen() {
 
   const [data, setData] = useState<Loaded>();
   const [pieces, setPieces] = useState<LayoutPiece[]>([]);
+  const [openings, setOpenings] = useState<Opening[]>([]);
+  // At most one of these is set: a piece or a door/window can be selected.
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedOpeningId, setSelectedOpeningId] = useState<number | null>(null);
   const [snap, setSnap] = useState<'on' | 'off'>('on');
   // Everything reloads on focus, so furniture edited elsewhere (names, sizes) shows on return.
   const { data: items, reload: reloadItems } = useFocusQuery(
@@ -70,7 +83,9 @@ export default function LayoutEditorScreen() {
       (async () => {
         const layout = await getLayout(db, id);
         const room = layout ? await getRoom(db, layout.roomId) : null;
-        const loadedPieces = layout ? await listPieces(db, id) : [];
+        const [loadedPieces, loadedOpenings] = layout
+          ? await Promise.all([listPieces(db, id), listOpenings(db, layout.roomId)])
+          : [[], []];
         if (!active) return;
         const size =
           room?.widthMm && room.lengthMm
@@ -78,6 +93,7 @@ export default function LayoutEditorScreen() {
             : null;
         setData({ layout, roomName: room?.name ?? '', size });
         setPieces(loadedPieces);
+        setOpenings(loadedOpenings);
       })();
       return () => {
         active = false;
@@ -105,7 +121,8 @@ export default function LayoutEditorScreen() {
 
   const grid = gridFor(units);
   const selected = pieces.find((piece) => piece.id === selectedId) ?? null;
-  const warnings = layoutWarnings(pieces, size);
+  const selectedOpening = openings.find((opening) => opening.id === selectedOpeningId) ?? null;
+  const warnings = layoutWarnings(pieces, size, openings);
   const selectedWarnings = selected
     ? warnings.filter((warning) => warning.pieceIds.some((id) => id === selected.id))
     : warnings;
@@ -114,9 +131,49 @@ export default function LayoutEditorScreen() {
       warnings={selectedWarnings}
       pieces={pieces}
       selectedId={selectedId}
-      onSelect={setSelectedId}
+      onSelect={selectPiece}
     />
   );
+
+  function selectPiece(pieceId: number | null) {
+    setSelectedId(pieceId);
+    setSelectedOpeningId(null);
+  }
+
+  function selectOpening(openingId: number | null) {
+    setSelectedOpeningId(openingId);
+    setSelectedId(null);
+  }
+
+  async function saveOpening(next: Opening) {
+    setOpenings((current) => current.map((o) => (o.id === next.id ? next : o)));
+    await updateOpening(db, next);
+  }
+
+  async function removeOpening(opening: Opening) {
+    selectOpening(null);
+    setOpenings((current) => current.filter((o) => o.id !== opening.id));
+    await deleteOpening(db, opening.id);
+  }
+
+  /** Adds a door or window centred on the top wall and selects it. */
+  async function newOpening(kind: Opening['kind']) {
+    const widthMm = kind === 'door' ? DEFAULT_DOOR_WIDTH_MM : DEFAULT_WINDOW_WIDTH_MM;
+    const input = fitToWall(
+      {
+        kind,
+        wall: 'top' as const,
+        widthMm,
+        offsetMm: centredOffset('top', widthMm, size!),
+        hinge: 'start' as const,
+        swing: 'in' as const,
+      },
+      size!,
+    );
+    const openingId = await addOpening(db, layout!.roomId, input);
+    setOpenings((current) => [...current, { ...input, id: openingId }]);
+    selectOpening(openingId);
+  }
 
   // Every change is saved straight away; the canvas shows it before the write finishes.
   async function savePiece(next: LayoutPiece) {
@@ -125,7 +182,7 @@ export default function LayoutEditorScreen() {
   }
 
   async function removePiece(piece: LayoutPiece) {
-    setSelectedId(null);
+    selectPiece(null);
     setPieces((current) => current.filter((p) => p.id !== piece.id));
     await deletePiece(db, piece);
   }
@@ -139,7 +196,7 @@ export default function LayoutEditorScreen() {
     const placed = { ...piece, xMm: centre.x, yMm: centre.y };
     const pieceId = await addPiece(db, layout!.id, placed);
     setPieces((current) => [...current, { ...placed, id: pieceId, layoutId: layout!.id }]);
-    setSelectedId(pieceId);
+    selectPiece(pieceId);
   }
 
   /** Adds a piece in the middle of the room. */
@@ -200,7 +257,17 @@ export default function LayoutEditorScreen() {
     router.back();
   }
 
-  const panel = selected ? (
+  const panel = selectedOpening ? (
+    <OpeningEditor
+      key={JSON.stringify(selectedOpening)}
+      opening={selectedOpening}
+      room={size}
+      units={units}
+      onChange={saveOpening}
+      onDelete={() => removeOpening(selectedOpening)}
+      onClose={() => selectOpening(null)}
+    />
+  ) : selected ? (
     <>
       {selectedWarnings.length > 0 ? warningsCard : null}
       <PieceEditor
@@ -211,7 +278,7 @@ export default function LayoutEditorScreen() {
         onChange={savePiece}
         onDelete={() => removePiece(selected)}
         onDuplicate={() => duplicatePiece(selected)}
-        onClose={() => setSelectedId(null)}
+        onClose={() => selectPiece(null)}
         onEditItem={editItem}
         onSaveToFurniture={() => saveToFurniture(selected)}
       />
@@ -219,7 +286,8 @@ export default function LayoutEditorScreen() {
   ) : (
     <>
       <AppText variant="caption" muted>
-        Tap a piece to select it, drag to move it. Changes save automatically.
+        Tap a piece to select it, drag to move it. Tap a door or window to edit it. Changes save
+        automatically.
       </AppText>
       {pieces.length > 0 ? warningsCard : null}
       <PlacementTray
@@ -239,6 +307,7 @@ export default function LayoutEditorScreen() {
         room={size}
         onAdd={(input) => place({ ...input, itemId: null })}
       />
+      <OpeningsCard openings={openings} units={units} onSelect={selectOpening} onAdd={newOpening} />
       <Card>
         <AppText variant="heading">Layout</AppText>
         <InlineInput value={layout.name} buttonLabel="Rename" onSubmit={rename} />
@@ -272,10 +341,13 @@ export default function LayoutEditorScreen() {
             <LayoutCanvas
               room={size}
               pieces={pieces}
+              openings={openings}
               selectedId={selectedId}
+              selectedOpeningId={selectedOpeningId}
               grid={grid}
               snap={snap === 'on'}
-              onSelect={setSelectedId}
+              onSelect={selectPiece}
+              onSelectOpening={selectOpening}
               onMove={savePiece}
             />
           </View>

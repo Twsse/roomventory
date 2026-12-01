@@ -120,6 +120,20 @@ export const migrations: readonly string[] = [
   );
   CREATE INDEX list_entry_photos_entry_id ON list_entry_photos(entry_id);
   `,
+  // 4: doors and windows in a room's walls, shared by all its layouts
+  `
+  CREATE TABLE room_openings (
+    id INTEGER PRIMARY KEY NOT NULL,
+    room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('door', 'window')),
+    wall TEXT NOT NULL CHECK (wall IN ('top', 'right', 'bottom', 'left')),
+    offset_mm INTEGER NOT NULL,
+    width_mm INTEGER NOT NULL,
+    hinge TEXT NOT NULL DEFAULT 'start' CHECK (hinge IN ('start', 'end')),
+    swing TEXT NOT NULL DEFAULT 'in' CHECK (swing IN ('in', 'out'))
+  );
+  CREATE INDEX room_openings_room_id ON room_openings(room_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

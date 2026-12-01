@@ -3,6 +3,7 @@
  * rotated rectangles (see `planner.ts` for the coordinate system).
  */
 
+import { keepClearZones, openingFrame, WALL_THICKNESS_MM, type Opening } from './openings';
 import { pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
 
 /** Overlaps and overhangs smaller than this are rounding, not a problem. */
@@ -26,14 +27,16 @@ export function corners(piece: PieceGeometry): Point[] {
   }));
 }
 
-/** Edge normals of a rectangle; two are enough since opposite edges are parallel. */
+/** Unit normals of a polygon's edges (zero-length edges skipped). */
 function axes(points: Point[]): Point[] {
-  return [0, 1].map((i) => {
+  const result: Point[] = [];
+  for (let i = 0; i < points.length; i++) {
     const a = points[i];
-    const b = points[i + 1];
-    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
-  });
+    const b = points[(i + 1) % points.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length > 0) result.push({ x: -(b.y - a.y) / length, y: (b.x - a.x) / length });
+  }
+  return result;
 }
 
 function project(points: Point[], axis: Point): { min: number; max: number } {
@@ -48,18 +51,21 @@ function project(points: Point[], axis: Point): { min: number; max: number } {
 }
 
 /**
- * Whether two pieces overlap by more than the tolerance (separating axis test). Pieces
- * that only touch don't overlap.
+ * Whether two convex polygons overlap by more than the tolerance (separating axis test).
+ * Polygons that only touch don't overlap.
  */
-export function overlaps(a: PieceGeometry, b: PieceGeometry): boolean {
-  const pa = corners(a);
-  const pb = corners(b);
+export function polygonsOverlap(pa: Point[], pb: Point[]): boolean {
   for (const axis of [...axes(pa), ...axes(pb)]) {
     const ra = project(pa, axis);
     const rb = project(pb, axis);
     if (Math.min(ra.max, rb.max) - Math.max(ra.min, rb.min) <= TOLERANCE_MM) return false;
   }
   return true;
+}
+
+/** Whether two pieces overlap; pieces that only touch don't. */
+export function overlaps(a: PieceGeometry, b: PieceGeometry): boolean {
+  return polygonsOverlap(corners(a), corners(b));
 }
 
 function pointToSegment(p: Point, a: Point, b: Point): number {
@@ -82,9 +88,34 @@ export function gapBetween(a: PieceGeometry, b: PieceGeometry): number {
     [pb, pa],
   ]) {
     for (const p of points) {
-      for (let i = 0; i < 4; i++) {
-        best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % 4]));
+      for (let i = 0; i < other.length; i++) {
+        best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % other.length]));
       }
+    }
+  }
+  return best;
+}
+
+/**
+ * The opening whose wall segment is within `toleranceMm` of `point` (measured to the
+ * middle of the wall), or null.
+ */
+export function openingAt<T extends Opening>(
+  openings: readonly T[],
+  room: RoomSize,
+  point: Point,
+  toleranceMm: number,
+): T | null {
+  let best: T | null = null;
+  let bestDistance = toleranceMm;
+  for (const opening of openings) {
+    const { start, end, inward } = openingFrame(opening, room);
+    const half = WALL_THICKNESS_MM / 2;
+    const shift = (p: Point) => ({ x: p.x - inward.x * half, y: p.y - inward.y * half });
+    const distance = pointToSegment(point, shift(start), shift(end));
+    if (distance <= bestDistance) {
+      best = opening;
+      bestDistance = distance;
     }
   }
   return best;
@@ -108,30 +139,43 @@ export function fitsInRoom(footprint: { widthMm: number; depthMm: number }, room
 }
 
 export type PlanWarning =
-  { kind: 'overlap'; pieceIds: [number, number] } | { kind: 'outside'; pieceIds: [number] };
+  | { kind: 'overlap'; pieceIds: [number, number] }
+  | { kind: 'outside'; pieceIds: [number] }
+  | { kind: 'blocks-opening'; pieceIds: [number]; opening: Opening };
 
-/** Errors are drawn red; warnings (amber) are for pieces blocking doors and windows. */
+/** Errors are drawn red; warnings (amber) are pieces in the way of a door or window. */
 export type Severity = 'error' | 'warning';
 
 export function severity(warning: PlanWarning): Severity {
-  return warning.kind === 'overlap' || warning.kind === 'outside' ? 'error' : 'warning';
+  return warning.kind === 'blocks-opening' ? 'warning' : 'error';
 }
 
-/** Everything wrong with a layout: pieces outside the room, and overlapping pieces. */
+/**
+ * Everything wrong with a layout: pieces outside the room and overlapping pieces (errors),
+ * then pieces in a door's swing or right in front of a door or window (warnings).
+ */
 export function layoutWarnings<T extends PieceGeometry & { id: number }>(
   pieces: readonly T[],
   room: RoomSize,
+  openings: readonly Opening[] = [],
 ): PlanWarning[] {
+  const errors: PlanWarning[] = [];
   const warnings: PlanWarning[] = [];
+  const zones = openings.map((opening) => ({ opening, zones: keepClearZones(opening, room) }));
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i];
-    if (outsideRoom(a, room)) warnings.push({ kind: 'outside', pieceIds: [a.id] });
+    if (outsideRoom(a, room)) errors.push({ kind: 'outside', pieceIds: [a.id] });
     for (let j = i + 1; j < pieces.length; j++) {
-      if (overlaps(a, pieces[j]))
-        warnings.push({ kind: 'overlap', pieceIds: [a.id, pieces[j].id] });
+      if (overlaps(a, pieces[j])) errors.push({ kind: 'overlap', pieceIds: [a.id, pieces[j].id] });
+    }
+    const shape = corners(a);
+    for (const { opening, zones: areas } of zones) {
+      if (areas.some((area) => polygonsOverlap(shape, area))) {
+        warnings.push({ kind: 'blocks-opening', pieceIds: [a.id], opening });
+      }
     }
   }
-  return warnings;
+  return [...errors, ...warnings];
 }
 
 /** The worst severity per piece id, for colouring pieces on the canvas. */
