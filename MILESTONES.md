@@ -68,9 +68,11 @@
 ## 7. Planner visuals
 
 - [~] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
-- [ ] Top-down furniture symbols (bed, sofa, table with chairs, desk…), chosen per item, rectangle fallback
+- [~] "Can overlap" setting: such pieces are drawn underneath and left out of overlap warnings (rugs, chairs under tables)
+- [ ] L-shaped pieces (corner sofas, corner desks)
+- [ ] Fixtures: built-in counters, stove, sink, toilet, bathtub along walls, shown in every layout
 - [ ] Dimension lines to the nearest walls while dragging
-- [ ] Floor texture per room (wood, tile, carpet)
+- [ ] Floor texture per room
 - [ ] Pinch to zoom and pan on the canvas
 
 ## 8. Reliability, backup/export and tests

@@ -2,6 +2,7 @@ import {
   centreForEdges,
   clampToRoom,
   containsPoint,
+  drawOrder,
   fitScale,
   gridFor,
   normalizeRotation,
@@ -80,6 +81,15 @@ describe('hit testing', () => {
     const b = { ...desk, id: 2 };
     expect(pieceAt([a, b], { x: 1000, y: 500 })?.id).toBe(2);
     expect(pieceAt([a, b], { x: 0, y: 0 })).toBeNull();
+  });
+
+  it('draws overlapping pieces first, so a tap picks what stands on them', () => {
+    const sofa = { ...desk, id: 1, canOverlap: false };
+    const rug = { ...desk, id: 2, canOverlap: true };
+    const lamp = { ...desk, id: 3, canOverlap: false };
+    const ordered = drawOrder([sofa, rug, lamp]);
+    expect(ordered.map((p) => p.id)).toEqual([2, 1, 3]);
+    expect(pieceAt(ordered, { x: 1000, y: 500 })?.id).toBe(3);
   });
 });
 

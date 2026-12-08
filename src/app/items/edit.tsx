@@ -17,6 +17,7 @@ import {
   Screen,
   spacing,
   TextField,
+  ToggleRow,
   useBreakpoint,
 } from '@/ui';
 
@@ -44,6 +45,7 @@ export default function EditItemScreen() {
   const [locationDetail, setLocationDetail] = useState('');
   const [tags, setTags] = useState('');
   const [notes, setNotes] = useState('');
+  const [canOverlap, setCanOverlap] = useState(false);
   const [lengths, setLengths] = useState<Record<Dimension, string>>({
     widthMm: '',
     depthMm: '',
@@ -68,6 +70,7 @@ export default function EditItemScreen() {
         setLocationDetail(item.locationDetail);
         setTags(item.tags.join(', '));
         setNotes(item.notes);
+        setCanOverlap(item.canOverlap);
         setLengths({
           widthMm: lengthText(item.widthMm, units),
           depthMm: lengthText(item.depthMm, units),
@@ -118,6 +121,7 @@ export default function EditItemScreen() {
       widthMm: parsed.widthMm.mm,
       depthMm: parsed.depthMm.mm,
       heightMm: parsed.heightMm.mm,
+      canOverlap,
     };
     try {
       if (id === null) {
@@ -189,6 +193,14 @@ export default function EditItemScreen() {
         <AppText variant="caption" muted>
           Optional. {lengthHint(units)}
         </AppText>
+      </Card>
+      <Card>
+        <ToggleRow
+          label="Can overlap other pieces"
+          description="For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping."
+          value={canOverlap}
+          onValueChange={setCanOverlap}
+        />
       </Card>
       <Card>
         <TextField

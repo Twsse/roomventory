@@ -98,6 +98,17 @@ describe('layoutWarnings', () => {
     ]);
   });
 
+  it('lets pieces marked canOverlap overlap, but still checks the walls', () => {
+    const sofa = withId(1, piece(1000, 1000));
+    const rug = { ...withId(2, piece(1000, 1000, 2000, 1400)), canOverlap: true };
+    const table = withId(3, piece(1500, 1000));
+    const strayRug = { ...withId(4, piece(0, 2000)), canOverlap: true };
+    expect(layoutWarnings([sofa, rug, table, strayRug], room)).toEqual([
+      { kind: 'overlap', pieceIds: [1, 3] },
+      { kind: 'outside', pieceIds: [4] },
+    ]);
+  });
+
   it('is happy with pieces pushed together and against the walls', () => {
     const bed = withId(1, piece(500, 250));
     const nightstand = withId(2, piece(1250, 250, 500, 500));

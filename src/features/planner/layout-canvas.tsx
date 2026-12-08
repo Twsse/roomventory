@@ -5,7 +5,14 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { layoutWarnings, openingAt, severityByPiece } from '@/domain/geometry';
 import type { Opening } from '@/domain/openings';
-import { clampToRoom, pieceAt, snapToGrid, type Point, type RoomSize } from '@/domain/planner';
+import {
+  clampToRoom,
+  drawOrder,
+  pieceAt,
+  snapToGrid,
+  type Point,
+  type RoomSize,
+} from '@/domain/planner';
 import { spacing } from '@/ui';
 
 import { planFrame, PlanDrawing, WALL_PX } from './plan-drawing';
@@ -75,7 +82,7 @@ export function LayoutCanvas({
     onBegin: (event) => {
       if (scale === 0) return;
       const point = { x: (event.x - originX) / scale, y: (event.y - originY) / scale };
-      const piece = pieceAt(pieces, point);
+      const piece = pieceAt(drawOrder(pieces), point);
       const opening = piece
         ? null
         : openingAt(openings, room, point, TOUCH_SLOP_PX / scale, wallMm);

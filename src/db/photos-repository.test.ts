@@ -19,6 +19,7 @@ async function setup() {
     widthMm: null,
     depthMm: null,
     heightMm: null,
+    canOverlap: false,
   });
   const listId = await createList(db, 'Tech');
   const entryId = await createEntry(db, {

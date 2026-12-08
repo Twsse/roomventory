@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useDb } from '@/db/database-provider';
-import { listItems } from '@/db/items-repository';
+import { listItems, setItemCanOverlap } from '@/db/items-repository';
 import {
   addPiece,
   deleteLayout,
@@ -198,6 +198,19 @@ export default function LayoutEditorScreen() {
 
   // Every change is saved straight away; the canvas shows it before the write finishes.
   async function savePiece(next: LayoutPiece) {
+    const { itemId } = next;
+    const previous = pieces.find((piece) => piece.id === next.id);
+    if (itemId !== null && previous && previous.canOverlap !== next.canOverlap) {
+      // The setting belongs to the furniture, so every piece placed from it follows.
+      setPieces((current) =>
+        current.map((piece) =>
+          piece.itemId === itemId ? { ...piece, canOverlap: next.canOverlap } : piece,
+        ),
+      );
+      await setItemCanOverlap(db, itemId, next.canOverlap);
+      reloadItems();
+      return;
+    }
     setPieces((current) => current.map((piece) => (piece.id === next.id ? next : piece)));
     await updatePiece(db, next);
   }
@@ -214,7 +227,13 @@ export default function LayoutEditorScreen() {
       snap === 'on' ? snapToGrid(piece, grid.stepMm) : { x: piece.xMm, y: piece.yMm },
       size!,
     );
-    const placed = { ...piece, xMm: centre.x, yMm: centre.y, color: piece.color ?? null };
+    const placed = {
+      ...piece,
+      xMm: centre.x,
+      yMm: centre.y,
+      color: piece.color ?? null,
+      canOverlap: piece.canOverlap ?? false,
+    };
     const pieceId = await addPiece(db, layout!.id, placed);
     setPieces((current) => [...current, { ...placed, id: pieceId, layoutId: layout!.id }]);
     selectPiece(pieceId);
@@ -226,6 +245,7 @@ export default function LayoutEditorScreen() {
     label: string;
     widthMm: number;
     depthMm: number;
+    canOverlap?: boolean;
   }) {
     return insert({ ...input, xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2, rotationDeg: 0 });
   }
@@ -319,7 +339,13 @@ export default function LayoutEditorScreen() {
         room={size}
         units={units}
         onPlace={(item) =>
-          place({ itemId: item.id, label: item.name, widthMm: item.widthMm, depthMm: item.depthMm })
+          place({
+            itemId: item.id,
+            label: item.name,
+            widthMm: item.widthMm,
+            depthMm: item.depthMm,
+            canOverlap: item.canOverlap,
+          })
         }
         onAddSize={(item) => editItem(item.id)}
       />

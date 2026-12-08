@@ -88,6 +88,15 @@ export function containsPoint(piece: PieceGeometry, point: Point): boolean {
 }
 
 /** The topmost piece under `point` (later pieces are drawn on top), or null. */
+/**
+ * Pieces in drawing order: those that can overlap others (rugs, chairs under a table) go
+ * first, so they sit underneath; otherwise the order is kept. Hit testing uses the same
+ * order, so a tap on a sofa standing on a rug picks the sofa.
+ */
+export function drawOrder<T extends { canOverlap: boolean }>(pieces: readonly T[]): T[] {
+  return [...pieces.filter((p) => p.canOverlap), ...pieces.filter((p) => !p.canOverlap)];
+}
+
 export function pieceAt<T extends PieceGeometry>(pieces: readonly T[], point: Point): T | null {
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (containsPoint(pieces[i], point)) return pieces[i];

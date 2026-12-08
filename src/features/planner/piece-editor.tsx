@@ -10,7 +10,16 @@ import {
   type RoomSize,
 } from '@/domain/planner';
 import { formatDimensions, lengthText, readLength, type UnitSystem } from '@/domain/units';
-import { AccentPicker, AppText, Button, Card, IconButton, spacing, TextField } from '@/ui';
+import {
+  AccentPicker,
+  AppText,
+  Button,
+  Card,
+  IconButton,
+  spacing,
+  TextField,
+  ToggleRow,
+} from '@/ui';
 
 type Props = {
   piece: LayoutPiece;
@@ -175,6 +184,16 @@ export function PieceEditor({
           <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
         </View>
       )}
+      <ToggleRow
+        label="Can overlap other pieces"
+        description={
+          itemId === null
+            ? 'For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping.'
+            : 'For rugs, or chairs that slide under a table. Changes this furniture in every layout.'
+        }
+        value={piece.canOverlap}
+        onValueChange={(canOverlap) => onChange({ ...piece, canOverlap })}
+      />
       <View style={styles.row}>
         <TextField
           containerStyle={styles.grow}

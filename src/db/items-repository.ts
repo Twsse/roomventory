@@ -17,6 +17,8 @@ export type Item = {
   widthMm: number | null;
   depthMm: number | null;
   heightMm: number | null;
+  /** May overlap other pieces in layouts without a warning (a rug, a chair under a table). */
+  canOverlap: boolean;
   /** The first photo's stored value, or null without photos. */
   photoUri: string | null;
 };
@@ -31,6 +33,7 @@ export type ItemInput = {
   widthMm: number | null;
   depthMm: number | null;
   heightMm: number | null;
+  canOverlap: boolean;
 };
 
 type ItemRow = {
@@ -46,12 +49,13 @@ type ItemRow = {
   width_mm: number | null;
   depth_mm: number | null;
   height_mm: number | null;
+  can_overlap: number;
   photo_uri: string | null;
 };
 
 const SELECT_ITEMS = `
   SELECT i.id, i.room_id, r.name AS room_name, r.color AS room_color, i.category, i.name, i.location_detail,
-         i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm,
+         i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm, i.can_overlap,
          (SELECT p.uri FROM item_photos p WHERE p.item_id = i.id
            ORDER BY p.sort_order, p.id LIMIT 1) AS photo_uri
     FROM items i
@@ -71,6 +75,7 @@ function toItem(row: ItemRow): Item {
     widthMm: row.width_mm,
     depthMm: row.depth_mm,
     heightMm: row.height_mm,
+    canOverlap: row.can_overlap === 1,
     photoUri: row.photo_uri,
   };
 }
@@ -92,6 +97,7 @@ function toParams(input: ItemInput) {
     input.widthMm,
     input.depthMm,
     input.heightMm,
+    input.canOverlap ? 1 : 0,
   ] as const;
 }
 
@@ -114,15 +120,17 @@ export async function getItem(db: Db, id: number): Promise<Item | null> {
 
 export async function createItem(db: Db, input: ItemInput): Promise<number> {
   const result = await db.runAsync(
-    `INSERT INTO items (room_id, name, location_detail, notes, tags, width_mm, depth_mm, height_mm)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO items
+            (room_id, name, location_detail, notes, tags, width_mm, depth_mm, height_mm,
+             can_overlap)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toParams(input),
   );
   return result.lastInsertRowId;
 }
 
 /**
- * Saves the item and copies its name and footprint to the pieces placed from it, so
+ * Saves the item and copies its name, footprint and overlap setting to the pieces placed from it, so
  * layouts follow the furniture. An unknown width or depth leaves the pieces' size alone.
  */
 export async function updateItem(db: Db, id: number, input: ItemInput): Promise<void> {
@@ -131,7 +139,7 @@ export async function updateItem(db: Db, id: number, input: ItemInput): Promise<
     await db.runAsync(
       `UPDATE items
           SET room_id = ?, name = ?, location_detail = ?, notes = ?, tags = ?,
-              width_mm = ?, depth_mm = ?, height_mm = ?,
+              width_mm = ?, depth_mm = ?, height_mm = ?, can_overlap = ?,
               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = ?`,
       ...params,
@@ -139,14 +147,29 @@ export async function updateItem(db: Db, id: number, input: ItemInput): Promise<
     );
     await db.runAsync(
       `UPDATE layout_items
-          SET label = ?, width_mm = COALESCE(NULLIF(?, 0), width_mm),
+          SET label = ?, can_overlap = ?, width_mm = COALESCE(NULLIF(?, 0), width_mm),
               depth_mm = COALESCE(NULLIF(?, 0), depth_mm)
         WHERE item_id = ?`,
       params[1],
+      params[8],
       input.widthMm,
       input.depthMm,
       id,
     );
+  });
+}
+
+/** Changes only whether the item can overlap other pieces, for it and every piece placed from it. */
+export async function setItemCanOverlap(db: Db, id: number, canOverlap: boolean): Promise<void> {
+  const value = canOverlap ? 1 : 0;
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE items SET can_overlap = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE id = ?`,
+      value,
+      id,
+    );
+    await db.runAsync('UPDATE layout_items SET can_overlap = ? WHERE item_id = ?', value, id);
   });
 }
 

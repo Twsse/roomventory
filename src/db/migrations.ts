@@ -148,6 +148,11 @@ export const migrations: readonly string[] = [
     WHEN 0 THEN 'terracotta' WHEN 1 THEN 'ochre' WHEN 2 THEN 'sage' WHEN 3 THEN 'teal'
     WHEN 4 THEN 'blue' WHEN 5 THEN 'plum' WHEN 6 THEN 'rose' ELSE 'walnut' END;
   `,
+  // 7: furniture that may overlap other pieces (rugs, chairs under a table), copied to pieces
+  `
+  ALTER TABLE items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

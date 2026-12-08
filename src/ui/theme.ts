@@ -19,6 +19,8 @@ export const palette = {
     primary: '#3B6A57',
     primaryText: '#FFFFFF',
     primaryMuted: '#E2ECE5',
+    /** The knob of a switch that is on: light, so it shows on the primary track in both modes. */
+    switchKnob: '#FFFFFF',
     danger: '#B3261E',
     warning: '#A86400',
     /** Cards rely on their shadow in light mode, so the outline is barely there. */
@@ -37,6 +39,8 @@ export const palette = {
     primary: '#7DB59E',
     primaryText: '#10201A',
     primaryMuted: '#22332B',
+    /** The knob of a switch that is on: light, so it shows on the primary track in both modes. */
+    switchKnob: '#EFEAE3',
     danger: '#F2867F',
     warning: '#F0B357',
     /** Shadows barely show on dark backgrounds, so dark cards keep a visible outline. */

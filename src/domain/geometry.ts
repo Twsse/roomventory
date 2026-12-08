@@ -154,8 +154,9 @@ export function severity(warning: PlanWarning): Severity {
 /**
  * Everything wrong with a layout: pieces outside the room and overlapping pieces (errors),
  * then pieces in a door's swing or right in front of a door or window (warnings).
+ * Pieces marked `canOverlap` (rugs, chairs under a table) never count as overlapping.
  */
-export function layoutWarnings<T extends PieceGeometry & { id: number }>(
+export function layoutWarnings<T extends PieceGeometry & { id: number; canOverlap?: boolean }>(
   pieces: readonly T[],
   room: RoomSize,
   openings: readonly Opening[] = [],
@@ -166,8 +167,9 @@ export function layoutWarnings<T extends PieceGeometry & { id: number }>(
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i];
     if (outsideRoom(a, room)) errors.push({ kind: 'outside', pieceIds: [a.id] });
-    for (let j = i + 1; j < pieces.length; j++) {
-      if (overlaps(a, pieces[j])) errors.push({ kind: 'overlap', pieceIds: [a.id, pieces[j].id] });
+    for (let j = i + 1; j < pieces.length && !a.canOverlap; j++) {
+      const b = pieces[j];
+      if (!b.canOverlap && overlaps(a, b)) errors.push({ kind: 'overlap', pieceIds: [a.id, b.id] });
     }
     const shape = corners(a);
     for (const { opening, zones: areas } of zones) {

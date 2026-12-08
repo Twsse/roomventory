@@ -26,11 +26,14 @@ export type LayoutPiece = {
   rotationDeg: number;
   /** The piece's accent colour, or null for the planner's default colour. */
   color: AccentName | null;
+  /** May overlap other pieces without a warning; drawn underneath. Linked pieces follow their item. */
+  canOverlap: boolean;
 };
 
-/** A new piece; it has no colour unless one is given. */
-export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId' | 'color'> & {
+/** A new piece; it has no colour and can't overlap unless given. */
+export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId' | 'color' | 'canOverlap'> & {
   color?: AccentName | null;
+  canOverlap?: boolean;
 };
 
 type LayoutRow = { id: number; room_id: number; name: string };
@@ -46,6 +49,7 @@ type PieceRow = {
   y_mm: number;
   rotation_deg: number;
   color: string | null;
+  can_overlap: number;
 };
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -66,6 +70,7 @@ function toPiece(row: PieceRow): LayoutPiece {
     yMm: row.y_mm,
     rotationDeg: row.rotation_deg,
     color: row.color === null ? null : toAccentName(row.color),
+    canOverlap: row.can_overlap === 1,
   };
 }
 
@@ -96,6 +101,7 @@ function toPieceParams(input: PieceInput) {
     input.yMm,
     input.rotationDeg,
     input.color ?? null,
+    input.canOverlap ? 1 : 0,
   ] as const;
 }
 
@@ -149,8 +155,10 @@ export async function duplicateLayout(db: Db, id: number): Promise<number> {
     newId = await createLayout(db, layout.roomId, `${layout.name} copy`);
     await db.runAsync(
       `INSERT INTO layout_items
-              (layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color)
-       SELECT ?, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
+              (layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
+               can_overlap)
+       SELECT ?, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
+              can_overlap
          FROM layout_items
         WHERE layout_id = ?
         ORDER BY id`,
@@ -168,7 +176,8 @@ export async function deleteLayout(db: Db, id: number): Promise<void> {
 /** Pieces in drawing order: later pieces are drawn on top. */
 export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[]> {
   const rows = await db.getAllAsync<PieceRow>(
-    `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
+    `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
+            can_overlap
        FROM layout_items
       WHERE layout_id = ?
       ORDER BY id`,
@@ -180,8 +189,9 @@ export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[
 export async function addPiece(db: Db, layoutId: number, input: PieceInput): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO layout_items
-            (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color, layout_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color, can_overlap,
+             layout_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toPieceParams(input),
     layoutId,
   );
@@ -193,7 +203,7 @@ export async function updatePiece(db: Db, piece: LayoutPiece): Promise<void> {
   await db.runAsync(
     `UPDATE layout_items
         SET item_id = ?, label = ?, width_mm = ?, depth_mm = ?, x_mm = ?, y_mm = ?,
-            rotation_deg = ?, color = ?
+            rotation_deg = ?, color = ?, can_overlap = ?
       WHERE id = ?`,
     ...toPieceParams(piece),
     piece.id,
@@ -215,7 +225,8 @@ export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces
       'SELECT id, room_id, name FROM layouts ORDER BY name COLLATE NOCASE, id',
     ),
     db.getAllAsync<PieceRow>(
-      `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
+      `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
+            can_overlap
          FROM layout_items
         ORDER BY id`,
     ),
@@ -275,6 +286,7 @@ export async function savePieceAsItem(db: Db, piece: LayoutPiece, roomId: number
       widthMm: piece.widthMm,
       depthMm: piece.depthMm,
       heightMm: null,
+      canOverlap: piece.canOverlap,
     });
     await db.runAsync('UPDATE layout_items SET item_id = ? WHERE id = ?', itemId, piece.id);
     await touchLayout(db, piece.layoutId);

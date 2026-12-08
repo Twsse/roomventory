@@ -3,7 +3,7 @@ import { G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 're
 import type { LayoutPiece } from '@/db/layouts-repository';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
-import { fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
+import { drawOrder, fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
 import { typography, useAccents, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
@@ -110,7 +110,7 @@ export function PlanDrawing({
             selected={opening.id === selectedOpeningId}
           />
         ))}
-        {pieces.map((piece) => (
+        {drawOrder(pieces).map((piece) => (
           <PieceShape
             key={piece.id}
             piece={piece}
