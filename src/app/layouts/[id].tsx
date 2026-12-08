@@ -214,7 +214,7 @@ export default function LayoutEditorScreen() {
       snap === 'on' ? snapToGrid(piece, grid.stepMm) : { x: piece.xMm, y: piece.yMm },
       size!,
     );
-    const placed = { ...piece, xMm: centre.x, yMm: centre.y };
+    const placed = { ...piece, xMm: centre.x, yMm: centre.y, color: piece.color ?? null };
     const pieceId = await addPiece(db, layout!.id, placed);
     setPieces((current) => [...current, { ...placed, id: pieceId, layoutId: layout!.id }]);
     selectPiece(pieceId);

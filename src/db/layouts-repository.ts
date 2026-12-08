@@ -1,3 +1,5 @@
+import { toAccentName, type AccentName } from '@/domain/colors';
+
 import { createItem } from './items-repository';
 import type { Db } from './migrations';
 
@@ -22,9 +24,14 @@ export type LayoutPiece = {
   xMm: number;
   yMm: number;
   rotationDeg: number;
+  /** The piece's accent colour, or null for the planner's default colour. */
+  color: AccentName | null;
 };
 
-export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId'>;
+/** A new piece; it has no colour unless one is given. */
+export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId' | 'color'> & {
+  color?: AccentName | null;
+};
 
 type LayoutRow = { id: number; room_id: number; name: string };
 
@@ -38,6 +45,7 @@ type PieceRow = {
   x_mm: number;
   y_mm: number;
   rotation_deg: number;
+  color: string | null;
 };
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -57,6 +65,7 @@ function toPiece(row: PieceRow): LayoutPiece {
     xMm: row.x_mm,
     yMm: row.y_mm,
     rotationDeg: row.rotation_deg,
+    color: row.color === null ? null : toAccentName(row.color),
   };
 }
 
@@ -86,6 +95,7 @@ function toPieceParams(input: PieceInput) {
     input.xMm,
     input.yMm,
     input.rotationDeg,
+    input.color ?? null,
   ] as const;
 }
 
@@ -158,7 +168,7 @@ export async function deleteLayout(db: Db, id: number): Promise<void> {
 /** Pieces in drawing order: later pieces are drawn on top. */
 export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[]> {
   const rows = await db.getAllAsync<PieceRow>(
-    `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg
+    `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
        FROM layout_items
       WHERE layout_id = ?
       ORDER BY id`,
@@ -170,8 +180,8 @@ export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[
 export async function addPiece(db: Db, layoutId: number, input: PieceInput): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO layout_items
-            (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, layout_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color, layout_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toPieceParams(input),
     layoutId,
   );
@@ -183,7 +193,7 @@ export async function updatePiece(db: Db, piece: LayoutPiece): Promise<void> {
   await db.runAsync(
     `UPDATE layout_items
         SET item_id = ?, label = ?, width_mm = ?, depth_mm = ?, x_mm = ?, y_mm = ?,
-            rotation_deg = ?
+            rotation_deg = ?, color = ?
       WHERE id = ?`,
     ...toPieceParams(piece),
     piece.id,
@@ -205,7 +215,7 @@ export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces
       'SELECT id, room_id, name FROM layouts ORDER BY name COLLATE NOCASE, id',
     ),
     db.getAllAsync<PieceRow>(
-      `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg
+      `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color
          FROM layout_items
         ORDER BY id`,
     ),

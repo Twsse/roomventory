@@ -10,7 +10,7 @@ import {
   type RoomSize,
 } from '@/domain/planner';
 import { formatDimensions, lengthText, readLength, type UnitSystem } from '@/domain/units';
-import { AppText, Button, Card, IconButton, spacing, TextField } from '@/ui';
+import { AccentPicker, AppText, Button, Card, IconButton, spacing, TextField } from '@/ui';
 
 type Props = {
   piece: LayoutPiece;
@@ -127,8 +127,20 @@ export function PieceEditor({
           </View>
         ))}
       </View>
+      <View style={styles.field}>
+        <AppText variant="label">Colour</AppText>
+        <AccentPicker
+          value={piece.color}
+          onChange={(color) => onChange({ ...piece, color })}
+          onClear={() => onChange({ ...piece, color: null })}
+          clearLabel="Default colour"
+        />
+      </View>
       {itemId === null ? (
         <>
+          <AppText variant="caption" muted>
+            One-off piece (dashed outline). Save it to Furniture to keep it in your inventory.
+          </AppText>
           <TextField
             label="Name"
             value={label}
@@ -209,6 +221,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   grow: { flex: 1 },
+  field: { gap: spacing.xs },
   linked: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   actions: {
     flexDirection: 'row',

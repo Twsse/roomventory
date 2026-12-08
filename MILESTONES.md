@@ -67,7 +67,7 @@
 
 ## 7. Planner visuals
 
-- [ ] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
+- [~] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
 - [ ] Top-down furniture symbols (bed, sofa, table with chairs, desk…), chosen per item, rectangle fallback
 - [ ] Dimension lines to the nearest walls while dragging
 - [ ] Floor texture per room (wood, tile, carpet)

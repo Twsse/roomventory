@@ -80,7 +80,7 @@ describe('layouts repository', () => {
     const { db, room } = await setup();
     const original = await createLayout(db, room, 'Plan');
     await addPiece(db, original, sofa);
-    await addPiece(db, original, { ...sofa, label: 'Table', rotationDeg: 15 });
+    await addPiece(db, original, { ...sofa, label: 'Table', rotationDeg: 15, color: 'teal' });
 
     const copy = await duplicateLayout(db, original);
     expect((await getLayout(db, copy))?.name).toBe('Plan copy');
@@ -97,7 +97,7 @@ describe('layouts repository', () => {
     const layout = await createLayout(db, room, 'Plan');
     const id = await addPiece(db, layout, { ...sofa, label: ' Sofa ' });
     const [piece] = await listPieces(db, layout);
-    expect(piece).toEqual({ ...sofa, id, layoutId: layout });
+    expect(piece).toEqual({ ...sofa, id, layoutId: layout, color: null });
 
     await updatePiece(db, { ...piece, xMm: 200, yMm: 300, rotationDeg: 90 });
     expect((await listPieces(db, layout))[0]).toMatchObject({
@@ -108,6 +108,20 @@ describe('layouts repository', () => {
 
     await deletePiece(db, piece);
     expect(await listPieces(db, layout)).toEqual([]);
+    db.close();
+  });
+
+  it('stores, changes and clears a piece colour', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    await addPiece(db, layout, { ...sofa, color: 'plum' });
+    const [piece] = await listPieces(db, layout);
+    expect(piece.color).toBe('plum');
+
+    await updatePiece(db, { ...piece, color: 'ochre' });
+    expect((await listPieces(db, layout))[0].color).toBe('ochre');
+    await updatePiece(db, { ...piece, color: null });
+    expect((await listPieces(db, layout))[0].color).toBeNull();
     db.close();
   });
 

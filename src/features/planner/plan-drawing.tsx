@@ -4,7 +4,7 @@ import type { LayoutPiece } from '@/db/layouts-repository';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
 import { fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
-import { typography, useTheme } from '@/ui';
+import { typography, useAccents, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
 
@@ -234,8 +234,18 @@ function PieceShape({
   severity?: Severity;
 }) {
   const colors = useTheme();
+  const accents = useAccents();
+  // Problems override the piece's own colour, so warnings always read the same.
   const tint =
-    severity === 'error' ? colors.danger : severity === 'warning' ? colors.warning : colors.primary;
+    severity === 'error'
+      ? colors.danger
+      : severity === 'warning'
+        ? colors.warning
+        : piece.color
+          ? accents[piece.color].base
+          : colors.primary;
+  // One-off pieces (not from Furniture) get a dashed outline.
+  const oneOff = piece.itemId === null;
   const width = piece.widthMm * scale;
   const depth = piece.depthMm * scale;
   const bounds = pieceBounds(piece);
@@ -257,7 +267,8 @@ function PieceShape({
           fill={tint}
           fillOpacity={selected ? 0.35 : 0.15}
           stroke={tint}
-          strokeWidth={selected ? 2.5 : 1}
+          strokeWidth={selected ? 2.5 : oneOff ? 1.5 : 1}
+          strokeDasharray={oneOff ? '5 3' : undefined}
         />
         {/* The thicker edge marks the front, so 180° turns are visible. */}
         <Line
