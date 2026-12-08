@@ -21,7 +21,7 @@ import {
   createItem,
   deleteItem,
   getItem,
-  setItemCanOverlap,
+  setItemPlanOptions,
   updateItem,
   type ItemInput,
 } from './items-repository';
@@ -93,6 +93,9 @@ describe('layouts repository', () => {
       rotationDeg: 15,
       color: 'teal',
       canOverlap: true,
+      shape: 'l-left',
+      extraWidthMm: 800,
+      extraDepthMm: 600,
     });
 
     const copy = await duplicateLayout(db, original);
@@ -110,7 +113,16 @@ describe('layouts repository', () => {
     const layout = await createLayout(db, room, 'Plan');
     const id = await addPiece(db, layout, { ...sofa, label: ' Sofa ' });
     const [piece] = await listPieces(db, layout);
-    expect(piece).toEqual({ ...sofa, id, layoutId: layout, color: null, canOverlap: false });
+    expect(piece).toEqual({
+      ...sofa,
+      id,
+      layoutId: layout,
+      color: null,
+      canOverlap: false,
+      shape: 'rect',
+      extraWidthMm: null,
+      extraDepthMm: null,
+    });
 
     await updatePiece(db, { ...piece, xMm: 200, yMm: 300, rotationDeg: 90 });
     expect((await listPieces(db, layout))[0]).toMatchObject({
@@ -193,6 +205,9 @@ describe('furniture in layouts', () => {
     depthMm: 600,
     heightMm: 750,
     canOverlap: false,
+    shape: 'rect',
+    extraWidthMm: null,
+    extraDepthMm: null,
   };
 
   it('updates placed pieces when the item changes', async () => {
@@ -207,6 +222,9 @@ describe('furniture in layouts', () => {
       name: 'Standing desk',
       widthMm: 1400,
       canOverlap: true,
+      shape: 'l-right',
+      extraWidthMm: 500,
+      extraDepthMm: 600,
     });
     const [placed, other] = await listPieces(db, layout);
     expect(placed).toMatchObject({
@@ -214,8 +232,11 @@ describe('furniture in layouts', () => {
       widthMm: 1400,
       depthMm: 600,
       canOverlap: true,
+      shape: 'l-right',
+      extraWidthMm: 500,
+      extraDepthMm: 600,
     });
-    expect(other).toMatchObject({ label: 'Sofa', widthMm: 2000, canOverlap: false });
+    expect(other).toMatchObject({ label: 'Sofa', widthMm: 2000, canOverlap: false, shape: 'rect' });
 
     // An unknown size keeps the piece's last known size.
     await updateItem(db, item, { ...desk, widthMm: null, depthMm: 0 });
@@ -223,7 +244,7 @@ describe('furniture in layouts', () => {
     db.close();
   });
 
-  it('sets only the overlap setting, on the item and all its pieces', async () => {
+  it('sets only the overlap setting and shape, on the item and all its pieces', async () => {
     const { db, room } = await setup();
     const item = await createItem(db, desk);
     const layout = await createLayout(db, room, 'Plan');
@@ -231,9 +252,22 @@ describe('furniture in layouts', () => {
     await addPiece(db, layout, { ...sofa, itemId: item });
     await addPiece(db, layout, sofa);
 
-    await setItemCanOverlap(db, item, true);
-    expect(await getItem(db, item)).toMatchObject({ name: 'Desk', canOverlap: true });
-    expect((await listPieces(db, layout)).map((p) => p.canOverlap)).toEqual([true, true, false]);
+    await setItemPlanOptions(db, item, {
+      canOverlap: true,
+      shape: 'round',
+      extraWidthMm: null,
+      extraDepthMm: null,
+    });
+    expect(await getItem(db, item)).toMatchObject({
+      name: 'Desk',
+      canOverlap: true,
+      shape: 'round',
+    });
+    expect((await listPieces(db, layout)).map((p) => [p.canOverlap, p.shape])).toEqual([
+      [true, 'round'],
+      [true, 'round'],
+      [false, 'rect'],
+    ]);
     db.close();
   });
 
@@ -261,7 +295,13 @@ describe('furniture in layouts', () => {
   it('saves a one-off piece as furniture and links it', async () => {
     const { db, room } = await setup();
     const layout = await createLayout(db, room, 'Plan');
-    await addPiece(db, layout, { ...sofa, canOverlap: true });
+    await addPiece(db, layout, {
+      ...sofa,
+      canOverlap: true,
+      shape: 'l-left',
+      extraWidthMm: 900,
+      extraDepthMm: 600,
+    });
     const [piece] = await listPieces(db, layout);
 
     const item = await savePieceAsItem(db, piece, room);
@@ -272,6 +312,9 @@ describe('furniture in layouts', () => {
       depthMm: 900,
       heightMm: null,
       canOverlap: true,
+      shape: 'l-left',
+      extraWidthMm: 900,
+      extraDepthMm: 600,
     });
     expect((await listPieces(db, layout))[0].itemId).toBe(item);
     db.close();

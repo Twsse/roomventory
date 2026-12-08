@@ -153,6 +153,22 @@ export const migrations: readonly string[] = [
   ALTER TABLE items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE layout_items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
   `,
+  // 8: round and L-shaped furniture, with the L's arm thickness (null: half the shorter side)
+  `
+  ALTER TABLE items ADD COLUMN shape TEXT NOT NULL DEFAULT 'rect'
+    CHECK (shape IN ('rect', 'round', 'l-left', 'l-right'));
+  ALTER TABLE items ADD COLUMN arm_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN shape TEXT NOT NULL DEFAULT 'rect'
+    CHECK (shape IN ('rect', 'round', 'l-left', 'l-right'));
+  ALTER TABLE layout_items ADD COLUMN arm_mm INTEGER;
+  `,
+  // 9: L shapes became a body plus an extra part (e.g. a chaise); arm_mm is no longer used
+  `
+  ALTER TABLE items ADD COLUMN extra_width_mm INTEGER;
+  ALTER TABLE items ADD COLUMN extra_depth_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN extra_width_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN extra_depth_mm INTEGER;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

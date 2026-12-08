@@ -13,13 +13,40 @@ export type RoomSize = { widthMm: number; lengthMm: number };
 
 export type Point = { x: number; y: number };
 
+/**
+ * A piece's outline. Round pieces are ellipses in their width × depth box (circles when
+ * width equals depth). L-shaped pieces are a width × depth body with an extra part
+ * (`extraWidthMm` × `extraDepthMm`) sticking out from the front edge at the left or right
+ * end, like the chaise of a corner sofa.
+ */
+export type FootprintShape = 'rect' | 'round' | 'l-left' | 'l-right';
+
+export const FOOTPRINT_SHAPES: readonly FootprintShape[] = ['rect', 'round', 'l-left', 'l-right'];
+
+export function toFootprintShape(value: string): FootprintShape {
+  return (FOOTPRINT_SHAPES as readonly string[]).includes(value)
+    ? (value as FootprintShape)
+    : 'rect';
+}
+
 export type PieceGeometry = {
   xMm: number;
   yMm: number;
   widthMm: number;
   depthMm: number;
   rotationDeg: number;
+  /** Defaults to 'rect'. */
+  shape?: FootprintShape;
+  /** Size of an L-shaped piece's extra part; null for the default (see `lExtra`). */
+  extraWidthMm?: number | null;
+  extraDepthMm?: number | null;
 };
+
+/** What decides a piece's outline, without its position. Furniture items have these too. */
+export type Footprint = Pick<
+  PieceGeometry,
+  'widthMm' | 'depthMm' | 'shape' | 'extraWidthMm' | 'extraDepthMm'
+>;
 
 export type Bounds = { left: number; top: number; right: number; bottom: number };
 
@@ -29,14 +56,117 @@ export function normalizeRotation(deg: number): number {
   return ((rounded % 360) + 360) % 360;
 }
 
+export function isLShaped(piece: { shape?: FootprintShape }): boolean {
+  return piece.shape === 'l-left' || piece.shape === 'l-right';
+}
+
+/**
+ * The size of an L-shaped piece's extra part: its own setting, or 60% of the body's depth
+ * each way. It is never wider than the body.
+ */
+export function lExtra(piece: Footprint): { widthMm: number; depthMm: number } {
+  const fallback = Math.max(Math.round(piece.depthMm * 0.6), 1);
+  return {
+    widthMm: Math.min(Math.max(piece.extraWidthMm ?? fallback, 1), piece.widthMm),
+    depthMm: Math.max(piece.extraDepthMm ?? fallback, 1),
+  };
+}
+
+/** The box the whole piece fills before rotation: the body, plus an L's extra part. */
+export function footprintBox(piece: Footprint): { widthMm: number; depthMm: number } {
+  return {
+    widthMm: piece.widthMm,
+    depthMm: piece.depthMm + (isLShaped(piece) ? lExtra(piece).depthMm : 0),
+  };
+}
+
+const ROUND_SEGMENTS = 48;
+
+/**
+ * The piece's outline as convex polygons around its centre, before rotation: one for a
+ * rectangle or a round piece (a many-sided polygon), two (back arm and leg) for an L.
+ * Collision checks run on these.
+ */
+export function localParts(piece: PieceGeometry): Point[][] {
+  const full = footprintBox(piece);
+  const hw = full.widthMm / 2;
+  const hd = full.depthMm / 2;
+  const box = (left: number, top: number, right: number, bottom: number): Point[] => [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+  ];
+  const shape = piece.shape ?? 'rect';
+  if (shape === 'round') {
+    return [
+      Array.from({ length: ROUND_SEGMENTS }, (_, i) => {
+        const angle = (i / ROUND_SEGMENTS) * 2 * Math.PI;
+        return { x: hw * Math.cos(angle), y: hd * Math.sin(angle) };
+      }),
+    ];
+  }
+  if (isLShaped(piece)) {
+    const extra = lExtra(piece);
+    const front = -hd + piece.depthMm;
+    const body = box(-hw, -hd, hw, front);
+    const part =
+      shape === 'l-left'
+        ? box(-hw, front, -hw + extra.widthMm, hd)
+        : box(hw - extra.widthMm, front, hw, hd);
+    return [body, part];
+  }
+  return [box(-hw, -hd, hw, hd)];
+}
+
+/**
+ * An L-shaped piece's outline around its centre before rotation, and its front: the body's
+ * front edge beside the extra part, and the extra part's inner side.
+ */
+export function lOutline(piece: PieceGeometry): { outline: Point[]; front: Point[] } {
+  const full = footprintBox(piece);
+  const hw = full.widthMm / 2;
+  const hd = full.depthMm / 2;
+  const extra = lExtra(piece);
+  const bodyFront = -hd + piece.depthMm;
+  // Drawn with the extra part on the left, then mirrored for one on the right.
+  const flip = piece.shape === 'l-right' ? -1 : 1;
+  const at = (x: number, y: number): Point => ({ x: x * flip, y });
+  const inner = -hw + extra.widthMm;
+  return {
+    outline: [
+      at(-hw, -hd),
+      at(hw, -hd),
+      at(hw, bodyFront),
+      at(inner, bodyFront),
+      at(inner, hd),
+      at(-hw, hd),
+    ],
+    front: [at(hw, bodyFront), at(inner, bodyFront), at(inner, hd)],
+  };
+}
+
+/** Where an L-shaped piece's body centre is, relative to the piece's centre before rotation. */
+export function bodyOffset(piece: PieceGeometry): number {
+  return isLShaped(piece) ? -lExtra(piece).depthMm / 2 : 0;
+}
+
 /** Half the size of the axis-aligned box around the rotated piece. */
 function halfExtents(piece: PieceGeometry): { hw: number; hh: number } {
   const rad = (piece.rotationDeg * Math.PI) / 180;
   const cos = Math.abs(Math.cos(rad));
   const sin = Math.abs(Math.sin(rad));
+  const { widthMm, depthMm } = footprintBox(piece);
+  if (piece.shape === 'round') {
+    // The box around a rotated ellipse.
+    const a = widthMm / 2;
+    const b = depthMm / 2;
+    return { hw: Math.hypot(a * cos, b * sin), hh: Math.hypot(a * sin, b * cos) };
+  }
+  // An L touches all four sides of its box, so it has the same bounds as a rectangle.
   return {
-    hw: (cos * piece.widthMm + sin * piece.depthMm) / 2,
-    hh: (sin * piece.widthMm + cos * piece.depthMm) / 2,
+    hw: (cos * widthMm + sin * depthMm) / 2,
+    hh: (sin * widthMm + cos * depthMm) / 2,
   };
 }
 
@@ -84,10 +214,16 @@ export function containsPoint(piece: PieceGeometry, point: Point): boolean {
   const dy = point.y - piece.yMm;
   const localX = dx * Math.cos(rad) - dy * Math.sin(rad);
   const localY = dx * Math.sin(rad) + dy * Math.cos(rad);
-  return Math.abs(localX) <= piece.widthMm / 2 && Math.abs(localY) <= piece.depthMm / 2;
+  const full = footprintBox(piece);
+  const hw = full.widthMm / 2;
+  const hd = full.depthMm / 2;
+  if (Math.abs(localX) > hw || Math.abs(localY) > hd) return false;
+  if (piece.shape === 'round') return (localX / hw) ** 2 + (localY / hd) ** 2 <= 1;
+  if (!isLShaped(piece) || localY <= -hd + piece.depthMm) return true;
+  const extraWidth = lExtra(piece).widthMm;
+  return piece.shape === 'l-left' ? localX <= -hw + extraWidth : localX >= hw - extraWidth;
 }
 
-/** The topmost piece under `point` (later pieces are drawn on top), or null. */
 /**
  * Pieces in drawing order: those that can overlap others (rugs, chairs under a table) go
  * first, so they sit underneath; otherwise the order is kept. Hit testing uses the same
@@ -97,6 +233,7 @@ export function drawOrder<T extends { canOverlap: boolean }>(pieces: readonly T[
   return [...pieces.filter((p) => p.canOverlap), ...pieces.filter((p) => !p.canOverlap)];
 }
 
+/** The topmost piece under `point` (later pieces are drawn on top), or null. */
 export function pieceAt<T extends PieceGeometry>(pieces: readonly T[], point: Point): T | null {
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (containsPoint(pieces[i], point)) return pieces[i];

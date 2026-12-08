@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Item } from '@/db/items-repository';
 import { fitsInRoom } from '@/domain/geometry';
-import type { RoomSize } from '@/domain/planner';
+import { footprintBox, type RoomSize } from '@/domain/planner';
 import { formatDimensions, type UnitSystem } from '@/domain/units';
 import { ActionChip, AppText, Button, Card, spacing } from '@/ui';
 
@@ -57,7 +57,7 @@ export function PlacementTray({
           <ActionChip
             key={item.id}
             icon={
-              !fitsInRoom(item, room)
+              !fitsInRoom(footprintBox(item), room)
                 ? 'warning-outline'
                 : placedCounts.has(item.id)
                   ? 'checkmark-circle-outline'
@@ -66,7 +66,7 @@ export function PlacementTray({
             label={item.name}
             detail={[
               formatDimensions(item.widthMm, item.depthMm, units),
-              fitsInRoom(item, room) ? null : "Doesn't fit",
+              fitsInRoom(footprintBox(item), room) ? null : "Doesn't fit",
               placedLabel(item),
             ]
               .filter(Boolean)

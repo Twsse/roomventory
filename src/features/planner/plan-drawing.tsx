@@ -1,9 +1,28 @@
-import { G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
+import {
+  Ellipse,
+  G,
+  Line,
+  Path,
+  Polygon,
+  Polyline,
+  Rect,
+  Svg,
+  Text as SvgText,
+} from 'react-native-svg';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
-import { drawOrder, fitScale, pieceBounds, type Point, type RoomSize } from '@/domain/planner';
+import {
+  bodyOffset,
+  drawOrder,
+  fitScale,
+  isLShaped,
+  lOutline,
+  pieceBounds,
+  type Point,
+  type RoomSize,
+} from '@/domain/planner';
 import { typography, useAccents, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
@@ -246,6 +265,7 @@ function PieceShape({
           : colors.primary;
   // One-off pieces (not from Furniture) get a dashed outline.
   const oneOff = piece.itemId === null;
+  const lShaped = isLShaped(piece);
   const width = piece.widthMm * scale;
   const depth = piece.depthMm * scale;
   const bounds = pieceBounds(piece);
@@ -255,21 +275,37 @@ function PieceShape({
   const showLabel =
     showLabels && maxChars >= 2 && (bounds.bottom - bounds.top) * scale >= LABEL_SIZE;
 
-  return (
-    <G>
-      <G
-        transform={`translate(${piece.xMm * scale} ${piece.yMm * scale}) rotate(${piece.rotationDeg})`}>
-        <Rect
-          x={-width / 2}
-          y={-depth / 2}
-          width={width}
-          height={depth}
-          fill={tint}
-          fillOpacity={selected ? 0.35 : 0.15}
-          stroke={tint}
-          strokeWidth={selected ? 2.5 : oneOff ? 1.5 : 1}
-          strokeDasharray={oneOff ? '5 3' : undefined}
-        />
+  const outline = {
+    fill: tint,
+    fillOpacity: selected ? 0.35 : 0.15,
+    stroke: tint,
+    strokeWidth: selected ? 2.5 : oneOff ? 1.5 : 1,
+    strokeDasharray: oneOff ? '5 3' : undefined,
+  };
+  const toPx = (list: Point[]) => list.map((p) => `${p.x * scale},${p.y * scale}`).join(' ');
+  const rad = (piece.rotationDeg * Math.PI) / 180;
+  // An L's label sits on its body, not on the extra part.
+  const labelOffset = bodyOffset(piece);
+  const labelX = piece.xMm - labelOffset * Math.sin(rad);
+  const labelY = piece.yMm + labelOffset * Math.cos(rad);
+
+  let body;
+  if (piece.shape === 'round') {
+    // Round pieces have no front edge.
+    body = <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...outline} />;
+  } else if (lShaped) {
+    const { outline: points, front } = lOutline(piece);
+    body = (
+      <>
+        <Polygon points={toPx(points)} {...outline} />
+        {/* The thicker inside edges mark the front, so turns are visible. */}
+        <Polyline points={toPx(front)} fill="none" stroke={tint} strokeWidth={3} />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...outline} />
         {/* The thicker edge marks the front, so 180° turns are visible. */}
         <Line
           x1={-width / 2}
@@ -279,12 +315,21 @@ function PieceShape({
           stroke={tint}
           strokeWidth={3}
         />
+      </>
+    );
+  }
+
+  return (
+    <G>
+      <G
+        transform={`translate(${piece.xMm * scale} ${piece.yMm * scale}) rotate(${piece.rotationDeg})`}>
+        {body}
       </G>
       {showLabel ? (
         // Drawn unrotated, so labels stay readable whichever way the piece faces.
         <SvgText
-          x={piece.xMm * scale}
-          y={piece.yMm * scale + LABEL_SIZE * 0.35}
+          x={labelX * scale}
+          y={labelY * scale + LABEL_SIZE * 0.35}
           fontSize={LABEL_SIZE}
           fontWeight={selected ? '600' : '400'}
           fill={colors.text}

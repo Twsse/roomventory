@@ -36,6 +36,9 @@ const blankItem: ItemInput = {
   depthMm: null,
   heightMm: null,
   canOverlap: false,
+  shape: 'rect',
+  extraWidthMm: null,
+  extraDepthMm: null,
 };
 
 describe('rooms repository', () => {
@@ -102,6 +105,9 @@ describe('items repository', () => {
       depthMm: 300,
       heightMm: null,
       canOverlap: false,
+      shape: 'rect',
+      extraWidthMm: null,
+      extraDepthMm: null,
     };
     const id = await createItem(db, input);
 
@@ -119,6 +125,9 @@ describe('items repository', () => {
       depthMm: 300,
       heightMm: null,
       canOverlap: false,
+      shape: 'rect',
+      extraWidthMm: null,
+      extraDepthMm: null,
       photoUri: null,
     });
     db.close();

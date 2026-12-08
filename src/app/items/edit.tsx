@@ -5,8 +5,10 @@ import { StyleSheet, View } from 'react-native';
 import { useDb } from '@/db/database-provider';
 import { createItem, getItem, updateItem, type Item } from '@/db/items-repository';
 import { listRooms, type RoomSummary } from '@/db/rooms-repository';
+import type { FootprintShape } from '@/domain/planner';
 import { parseTags } from '@/domain/tags';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
+import { ShapePicker } from '@/features/planner/shape-picker';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
@@ -46,6 +48,9 @@ export default function EditItemScreen() {
   const [tags, setTags] = useState('');
   const [notes, setNotes] = useState('');
   const [canOverlap, setCanOverlap] = useState(false);
+  const [shape, setShape] = useState<FootprintShape>('rect');
+  const [extraWidth, setExtraWidth] = useState('');
+  const [extraDepth, setExtraDepth] = useState('');
   const [lengths, setLengths] = useState<Record<Dimension, string>>({
     widthMm: '',
     depthMm: '',
@@ -71,6 +76,9 @@ export default function EditItemScreen() {
         setTags(item.tags.join(', '));
         setNotes(item.notes);
         setCanOverlap(item.canOverlap);
+        setShape(item.shape);
+        setExtraWidth(lengthText(item.extraWidthMm, units));
+        setExtraDepth(lengthText(item.extraDepthMm, units));
         setLengths({
           widthMm: lengthText(item.widthMm, units),
           depthMm: lengthText(item.depthMm, units),
@@ -104,7 +112,17 @@ export default function EditItemScreen() {
     dimensions.map(({ key }) => [key, readLength(lengths[key], original?.[key] ?? null, units)]),
   ) as Record<Dimension, { mm: number | null; valid: boolean }>;
   const nameError = name.trim() === '' ? 'Give it a name' : null;
-  const valid = !nameError && dimensions.every(({ key }) => parsed[key].valid);
+  const isL = shape === 'l-left' || shape === 'l-right';
+  const parsedExtra = {
+    width: readLength(extraWidth, original?.extraWidthMm ?? null, units),
+    depth: readLength(extraDepth, original?.extraDepthMm ?? null, units),
+  };
+  const extraValid = (p: { mm: number | null; valid: boolean }) => !isL || (p.valid && p.mm !== 0);
+  const valid =
+    !nameError &&
+    extraValid(parsedExtra.width) &&
+    extraValid(parsedExtra.depth) &&
+    dimensions.every(({ key }) => parsed[key].valid);
 
   async function save() {
     if (!valid) {
@@ -122,6 +140,9 @@ export default function EditItemScreen() {
       depthMm: parsed.depthMm.mm,
       heightMm: parsed.heightMm.mm,
       canOverlap,
+      shape,
+      extraWidthMm: isL ? parsedExtra.width.mm : null,
+      extraDepthMm: isL ? parsedExtra.depth.mm : null,
     };
     try {
       if (id === null) {
@@ -193,6 +214,33 @@ export default function EditItemScreen() {
         <AppText variant="caption" muted>
           Optional. {lengthHint(units)}
         </AppText>
+        <ShapePicker value={shape} onChange={setShape} />
+        {isL ? (
+          <>
+            <View style={styles.row}>
+              <TextField
+                containerStyle={styles.grow}
+                label="Extra part width"
+                value={extraWidth}
+                onChangeText={setExtraWidth}
+                error={showErrors && !extraValid(parsedExtra.width) ? 'Not a valid length' : null}
+                keyboardType="numbers-and-punctuation"
+              />
+              <TextField
+                containerStyle={styles.grow}
+                label="Extra part depth"
+                value={extraDepth}
+                onChangeText={setExtraDepth}
+                error={showErrors && !extraValid(parsedExtra.depth) ? 'Not a valid length' : null}
+                keyboardType="numbers-and-punctuation"
+              />
+            </View>
+            <AppText variant="caption" muted>
+              The part sticking out from the front, like a chaise. Width and depth above are the
+              main body. Empty: 60% of the depth.
+            </AppText>
+          </>
+        ) : null}
       </Card>
       <Card>
         <ToggleRow

@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useDb } from '@/db/database-provider';
-import { listItems, setItemCanOverlap } from '@/db/items-repository';
+import { listItems, setItemPlanOptions } from '@/db/items-repository';
 import {
   addPiece,
   deleteLayout,
@@ -31,7 +31,13 @@ import {
   fitToWall,
   type Opening,
 } from '@/domain/openings';
-import { clampToRoom, gridFor, snapToGrid, type RoomSize } from '@/domain/planner';
+import {
+  clampToRoom,
+  gridFor,
+  snapToGrid,
+  type FootprintShape,
+  type RoomSize,
+} from '@/domain/planner';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
 import { LayoutCanvas } from '@/features/planner/layout-canvas';
@@ -200,14 +206,27 @@ export default function LayoutEditorScreen() {
   async function savePiece(next: LayoutPiece) {
     const { itemId } = next;
     const previous = pieces.find((piece) => piece.id === next.id);
-    if (itemId !== null && previous && previous.canOverlap !== next.canOverlap) {
-      // The setting belongs to the furniture, so every piece placed from it follows.
+    const { canOverlap, shape, extraWidthMm, extraDepthMm } = next;
+    if (
+      itemId !== null &&
+      previous &&
+      (previous.canOverlap !== canOverlap ||
+        previous.shape !== shape ||
+        previous.extraWidthMm !== extraWidthMm ||
+        previous.extraDepthMm !== extraDepthMm)
+    ) {
+      // These settings belong to the furniture, so every piece placed from it follows.
       setPieces((current) =>
         current.map((piece) =>
-          piece.itemId === itemId ? { ...piece, canOverlap: next.canOverlap } : piece,
+          piece.id === next.id
+            ? next
+            : piece.itemId === itemId
+              ? { ...piece, canOverlap, shape, extraWidthMm, extraDepthMm }
+              : piece,
         ),
       );
-      await setItemCanOverlap(db, itemId, next.canOverlap);
+      await setItemPlanOptions(db, itemId, { canOverlap, shape, extraWidthMm, extraDepthMm });
+      await updatePiece(db, next);
       reloadItems();
       return;
     }
@@ -233,6 +252,9 @@ export default function LayoutEditorScreen() {
       yMm: centre.y,
       color: piece.color ?? null,
       canOverlap: piece.canOverlap ?? false,
+      shape: piece.shape ?? 'rect',
+      extraWidthMm: piece.extraWidthMm ?? null,
+      extraDepthMm: piece.extraDepthMm ?? null,
     };
     const pieceId = await addPiece(db, layout!.id, placed);
     setPieces((current) => [...current, { ...placed, id: pieceId, layoutId: layout!.id }]);
@@ -246,6 +268,9 @@ export default function LayoutEditorScreen() {
     widthMm: number;
     depthMm: number;
     canOverlap?: boolean;
+    shape?: FootprintShape;
+    extraWidthMm?: number | null;
+    extraDepthMm?: number | null;
   }) {
     return insert({ ...input, xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2, rotationDeg: 0 });
   }
@@ -345,6 +370,9 @@ export default function LayoutEditorScreen() {
             widthMm: item.widthMm,
             depthMm: item.depthMm,
             canOverlap: item.canOverlap,
+            shape: item.shape,
+            extraWidthMm: item.extraWidthMm,
+            extraDepthMm: item.extraDepthMm,
           })
         }
         onAddSize={(item) => editItem(item.id)}

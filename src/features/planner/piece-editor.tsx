@@ -5,11 +5,19 @@ import type { LayoutPiece } from '@/db/layouts-repository';
 import {
   centreForEdges,
   clampToRoom,
+  isLShaped,
+  lExtra,
   normalizeRotation,
   pieceBounds,
   type RoomSize,
 } from '@/domain/planner';
-import { formatDimensions, lengthText, readLength, type UnitSystem } from '@/domain/units';
+import {
+  formatDimensions,
+  formatLength,
+  lengthText,
+  readLength,
+  type UnitSystem,
+} from '@/domain/units';
 import {
   AccentPicker,
   AppText,
@@ -20,6 +28,8 @@ import {
   TextField,
   ToggleRow,
 } from '@/ui';
+
+import { ShapePicker } from './shape-picker';
 
 type Props = {
   piece: LayoutPiece;
@@ -74,6 +84,8 @@ export function PieceEditor({
   const [fromLeft, setFromLeft] = useState(lengthText(left, units));
   const [fromTop, setFromTop] = useState(lengthText(top, units));
   const [rotation, setRotation] = useState(String(piece.rotationDeg));
+  const [extraWidth, setExtraWidth] = useState(lengthText(piece.extraWidthMm, units));
+  const [extraDepth, setExtraDepth] = useState(lengthText(piece.extraDepthMm, units));
   const [showErrors, setShowErrors] = useState(false);
 
   const parsed = {
@@ -81,21 +93,36 @@ export function PieceEditor({
     depth: readLength(depth, piece.depthMm, units),
     left: readLength(fromLeft, left, units),
     top: readLength(fromTop, top, units),
+    extraWidth: readLength(extraWidth, piece.extraWidthMm, units),
+    extraDepth: readLength(extraDepth, piece.extraDepthMm, units),
   };
+  const isL = isLShaped(piece);
+  const extra = lExtra(piece);
+  // Empty means the default size; anything else must be a real length.
+  const extraError = (p: { mm: number | null; valid: boolean }) =>
+    showErrors && (!p.valid || p.mm === 0) ? 'Enter a size' : null;
   const degrees = parseDegrees(rotation);
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && (!p.valid || !p.mm) ? 'Enter a size' : null;
   const positionError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && (!p.valid || p.mm === null) ? 'Enter a distance' : null;
 
+  /** Changes the shape, keeping the piece's top-left corner where it is. */
+  function reshape(shape: LayoutPiece['shape']) {
+    const next = { ...piece, shape };
+    const centre = clampToRoom(centreForEdges(next, bounds.left, bounds.top), room);
+    onChange({ ...next, xMm: centre.x, yMm: centre.y });
+  }
+
   function turn(delta: number) {
     onChange({ ...piece, rotationDeg: normalizeRotation(piece.rotationDeg + delta) });
   }
 
   function apply() {
-    const { width: w, depth: d, left: l, top: t } = parsed;
+    const { width: w, depth: d, left: l, top: t, extraWidth: ew, extraDepth: ed } = parsed;
     if (
       label.trim() === '' ||
+      (isL && [ew, ed].some((p) => !p.valid || p.mm === 0)) ||
       !w.mm ||
       !d.mm ||
       l.mm === null ||
@@ -111,6 +138,8 @@ export function PieceEditor({
       widthMm: w.mm,
       depthMm: d.mm,
       rotationDeg: normalizeRotation(degrees),
+      extraWidthMm: isL ? ew.mm : piece.extraWidthMm,
+      extraDepthMm: isL ? ed.mm : piece.extraDepthMm,
     };
     const centre = clampToRoom(centreForEdges(resized, l.mm, t.mm), room);
     onChange({ ...resized, xMm: centre.x, yMm: centre.y });
@@ -124,7 +153,9 @@ export function PieceEditor({
             {piece.label}
           </AppText>
           <AppText variant="caption" muted>
-            {formatDimensions(piece.widthMm, piece.depthMm, units)} · {piece.rotationDeg}°
+            {formatDimensions(piece.widthMm, piece.depthMm, units)}
+            {isL ? ` + ${formatDimensions(extra.widthMm, extra.depthMm, units)}` : ''} ·{' '}
+            {piece.rotationDeg}°
           </AppText>
         </View>
         <IconButton icon="close" label="Deselect" onPress={onClose} />
@@ -145,6 +176,34 @@ export function PieceEditor({
           clearLabel="Default colour"
         />
       </View>
+      <ShapePicker value={piece.shape} onChange={reshape} />
+      {isL ? (
+        <>
+          <View style={styles.row}>
+            <TextField
+              containerStyle={styles.grow}
+              label="Extra part width"
+              placeholder={formatLength(extra.widthMm, units)}
+              value={extraWidth}
+              onChangeText={setExtraWidth}
+              error={extraError(parsed.extraWidth)}
+              keyboardType="numbers-and-punctuation"
+            />
+            <TextField
+              containerStyle={styles.grow}
+              label="Extra part depth"
+              placeholder={formatLength(extra.depthMm, units)}
+              value={extraDepth}
+              onChangeText={setExtraDepth}
+              error={extraError(parsed.extraDepth)}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+          <AppText variant="caption" muted>
+            The part sticking out from the front, like a chaise. Press Apply after changing it.
+          </AppText>
+        </>
+      ) : null}
       {itemId === null ? (
         <>
           <AppText variant="caption" muted>
@@ -179,18 +238,15 @@ export function PieceEditor({
         // Name and size come from the furniture item, so layouts stay in sync with it.
         <View style={styles.linked}>
           <AppText variant="caption" muted style={styles.grow}>
-            From your furniture. Change its name or size there and every layout follows.
+            From your furniture: name and size are edited there. Shape and overlap changes here
+            apply to it in every layout.
           </AppText>
           <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
         </View>
       )}
       <ToggleRow
         label="Can overlap other pieces"
-        description={
-          itemId === null
-            ? 'For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping.'
-            : 'For rugs, or chairs that slide under a table. Changes this furniture in every layout.'
-        }
+        description="For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping."
         value={piece.canOverlap}
         onValueChange={(canOverlap) => onChange({ ...piece, canOverlap })}
       />

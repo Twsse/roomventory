@@ -1,30 +1,29 @@
 /**
  * Collision and clearance checks for the room planner, all in millimetres. Pieces are
- * rotated rectangles (see `planner.ts` for the coordinate system).
+ * rotated rectangles, ellipses or L shapes (see `planner.ts` for the coordinate system).
  */
 
 import { keepClearZones, openingFrame, WALL_THICKNESS_MM, type Opening } from './openings';
-import { pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
+import { localParts, pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
 
 /** Overlaps and overhangs smaller than this are rounding, not a problem. */
 const TOLERANCE_MM = 1;
 
-/** The piece's four corners, clockwise from its back-left at 0°. */
-export function corners(piece: PieceGeometry): Point[] {
+/** The piece's outline in room coordinates, as convex polygons (see `localParts`). */
+export function pieceParts(piece: PieceGeometry): Point[][] {
   const rad = (piece.rotationDeg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
-  const hw = piece.widthMm / 2;
-  const hd = piece.depthMm / 2;
-  return [
-    [-hw, -hd],
-    [hw, -hd],
-    [hw, hd],
-    [-hw, hd],
-  ].map(([x, y]) => ({
-    x: piece.xMm + x * cos - y * sin,
-    y: piece.yMm + x * sin + y * cos,
-  }));
+  return localParts(piece).map((part) =>
+    part.map(({ x, y }) => ({
+      x: piece.xMm + x * cos - y * sin,
+      y: piece.yMm + x * sin + y * cos,
+    })),
+  );
+}
+
+function partsOverlap(a: Point[][], b: Point[][]): boolean {
+  return a.some((pa) => b.some((pb) => polygonsOverlap(pa, pb)));
 }
 
 /** Unit normals of a polygon's edges (zero-length edges skipped). */
@@ -65,7 +64,7 @@ export function polygonsOverlap(pa: Point[], pb: Point[]): boolean {
 
 /** Whether two pieces overlap; pieces that only touch don't. */
 export function overlaps(a: PieceGeometry, b: PieceGeometry): boolean {
-  return polygonsOverlap(corners(a), corners(b));
+  return partsOverlap(pieceParts(a), pieceParts(b));
 }
 
 function pointToSegment(p: Point, a: Point, b: Point): number {
@@ -80,16 +79,18 @@ function pointToSegment(p: Point, a: Point, b: Point): number {
 /** Shortest distance between two pieces; 0 when they touch or overlap. */
 export function gapBetween(a: PieceGeometry, b: PieceGeometry): number {
   if (overlaps(a, b)) return 0;
-  const pa = corners(a);
-  const pb = corners(b);
   let best = Infinity;
-  for (const [points, other] of [
-    [pa, pb],
-    [pb, pa],
-  ]) {
-    for (const p of points) {
-      for (let i = 0; i < other.length; i++) {
-        best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % other.length]));
+  for (const pa of pieceParts(a)) {
+    for (const pb of pieceParts(b)) {
+      for (const [points, other] of [
+        [pa, pb],
+        [pb, pa],
+      ]) {
+        for (const p of points) {
+          for (let i = 0; i < other.length; i++) {
+            best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % other.length]));
+          }
+        }
       }
     }
   }
@@ -171,9 +172,9 @@ export function layoutWarnings<T extends PieceGeometry & { id: number; canOverla
       const b = pieces[j];
       if (!b.canOverlap && overlaps(a, b)) errors.push({ kind: 'overlap', pieceIds: [a.id, b.id] });
     }
-    const shape = corners(a);
+    const parts = pieceParts(a);
     for (const { opening, zones: areas } of zones) {
-      if (areas.some((area) => polygonsOverlap(shape, area))) {
+      if (partsOverlap(parts, areas)) {
         warnings.push({ kind: 'blocks-opening', pieceIds: [a.id], opening });
       }
     }

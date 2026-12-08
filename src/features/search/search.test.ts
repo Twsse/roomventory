@@ -18,6 +18,9 @@ function item(overrides: Partial<Item>): Item {
     depthMm: null,
     heightMm: null,
     canOverlap: false,
+    shape: 'rect',
+    extraWidthMm: null,
+    extraDepthMm: null,
     photoUri: null,
     ...overrides,
   };

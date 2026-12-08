@@ -1,4 +1,5 @@
 import { toAccentName, type AccentName } from '@/domain/colors';
+import { toFootprintShape, type FootprintShape } from '@/domain/planner';
 
 import { createItem } from './items-repository';
 import type { Db } from './migrations';
@@ -28,13 +29,19 @@ export type LayoutPiece = {
   color: AccentName | null;
   /** May overlap other pieces without a warning; drawn underneath. Linked pieces follow their item. */
   canOverlap: boolean;
+  /** Rectangle, round or L; linked pieces follow their item. */
+  shape: FootprintShape;
+  /** Size of an L shape's extra part (e.g. a chaise); null for the default. */
+  extraWidthMm: number | null;
+  extraDepthMm: number | null;
 };
 
-/** A new piece; it has no colour and can't overlap unless given. */
-export type PieceInput = Omit<LayoutPiece, 'id' | 'layoutId' | 'color' | 'canOverlap'> & {
-  color?: AccentName | null;
-  canOverlap?: boolean;
-};
+/** A new piece; a plain rectangle with no colour that can't overlap, unless given. */
+export type PieceInput = Omit<
+  LayoutPiece,
+  'id' | 'layoutId' | 'color' | 'canOverlap' | 'shape' | 'extraWidthMm' | 'extraDepthMm'
+> &
+  Partial<Pick<LayoutPiece, 'color' | 'canOverlap' | 'shape' | 'extraWidthMm' | 'extraDepthMm'>>;
 
 type LayoutRow = { id: number; room_id: number; name: string };
 
@@ -50,6 +57,9 @@ type PieceRow = {
   rotation_deg: number;
   color: string | null;
   can_overlap: number;
+  shape: string;
+  extra_width_mm: number | null;
+  extra_depth_mm: number | null;
 };
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -71,6 +81,9 @@ function toPiece(row: PieceRow): LayoutPiece {
     rotationDeg: row.rotation_deg,
     color: row.color === null ? null : toAccentName(row.color),
     canOverlap: row.can_overlap === 1,
+    shape: toFootprintShape(row.shape),
+    extraWidthMm: row.extra_width_mm,
+    extraDepthMm: row.extra_depth_mm,
   };
 }
 
@@ -83,7 +96,12 @@ function cleanName(name: string): string {
 function toPieceParams(input: PieceInput) {
   const label = input.label.trim();
   if (label === '') throw new Error('Piece name cannot be empty');
-  for (const mm of [input.widthMm, input.depthMm]) {
+  for (const mm of [
+    input.widthMm,
+    input.depthMm,
+    input.extraWidthMm ?? 1,
+    input.extraDepthMm ?? 1,
+  ]) {
     if (!Number.isInteger(mm) || mm <= 0) {
       throw new Error('Piece size must be whole, positive millimetres');
     }
@@ -102,6 +120,9 @@ function toPieceParams(input: PieceInput) {
     input.rotationDeg,
     input.color ?? null,
     input.canOverlap ? 1 : 0,
+    input.shape ?? 'rect',
+    input.extraWidthMm ?? null,
+    input.extraDepthMm ?? null,
   ] as const;
 }
 
@@ -156,9 +177,9 @@ export async function duplicateLayout(db: Db, id: number): Promise<number> {
     await db.runAsync(
       `INSERT INTO layout_items
               (layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
-               can_overlap)
+               can_overlap, shape, extra_width_mm, extra_depth_mm)
        SELECT ?, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
-              can_overlap
+              can_overlap, shape, extra_width_mm, extra_depth_mm
          FROM layout_items
         WHERE layout_id = ?
         ORDER BY id`,
@@ -177,7 +198,7 @@ export async function deleteLayout(db: Db, id: number): Promise<void> {
 export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[]> {
   const rows = await db.getAllAsync<PieceRow>(
     `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
-            can_overlap
+            can_overlap, shape, extra_width_mm, extra_depth_mm
        FROM layout_items
       WHERE layout_id = ?
       ORDER BY id`,
@@ -190,8 +211,8 @@ export async function addPiece(db: Db, layoutId: number, input: PieceInput): Pro
   const result = await db.runAsync(
     `INSERT INTO layout_items
             (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color, can_overlap,
-             layout_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             shape, extra_width_mm, extra_depth_mm, layout_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toPieceParams(input),
     layoutId,
   );
@@ -203,7 +224,7 @@ export async function updatePiece(db: Db, piece: LayoutPiece): Promise<void> {
   await db.runAsync(
     `UPDATE layout_items
         SET item_id = ?, label = ?, width_mm = ?, depth_mm = ?, x_mm = ?, y_mm = ?,
-            rotation_deg = ?, color = ?, can_overlap = ?
+            rotation_deg = ?, color = ?, can_overlap = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?
       WHERE id = ?`,
     ...toPieceParams(piece),
     piece.id,
@@ -226,7 +247,7 @@ export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces
     ),
     db.getAllAsync<PieceRow>(
       `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
-            can_overlap
+            can_overlap, shape, extra_width_mm, extra_depth_mm
          FROM layout_items
         ORDER BY id`,
     ),
@@ -287,6 +308,9 @@ export async function savePieceAsItem(db: Db, piece: LayoutPiece, roomId: number
       depthMm: piece.depthMm,
       heightMm: null,
       canOverlap: piece.canOverlap,
+      shape: piece.shape,
+      extraWidthMm: piece.extraWidthMm,
+      extraDepthMm: piece.extraDepthMm,
     });
     await db.runAsync('UPDATE layout_items SET item_id = ? WHERE id = ?', itemId, piece.id);
     await touchLayout(db, piece.layoutId);

@@ -9,6 +9,8 @@ import {
   pieceAt,
   pieceBounds,
   snapToGrid,
+  footprintBox,
+  lExtra,
   type PieceGeometry,
 } from './planner';
 
@@ -105,5 +107,37 @@ describe('gridFor', () => {
   it('uses 10 cm or 6 inch steps', () => {
     expect(gridFor('metric')).toEqual({ stepMm: 100, majorEvery: 10 });
     expect(gridFor('imperial').stepMm).toBeCloseTo(152.4);
+  });
+});
+
+describe('round and L-shaped pieces', () => {
+  it('uses the ellipse, not its box, for bounds and hits', () => {
+    const table: PieceGeometry = { ...desk, widthMm: 1000, depthMm: 1000, shape: 'round' };
+    const b = pieceBounds({ ...table, rotationDeg: 45 });
+    expect(b.right - b.left).toBeCloseTo(1000);
+    expect(containsPoint(table, { x: 1000, y: 500 })).toBe(true);
+    expect(containsPoint(table, { x: 1450, y: 950 })).toBe(false);
+  });
+
+  it('adds the extra part below the body, on the chosen side', () => {
+    // Body 1200 × 600 at 400–1600 × 200–800 when on its own; with a 400 × 400 extra part the
+    // box is 1200 × 1000, centred on the piece: 400–1600 × 0–1000, body 0–600.
+    const sofa: PieceGeometry = {
+      ...desk,
+      shape: 'l-right',
+      extraWidthMm: 400,
+      extraDepthMm: 400,
+    };
+    expect(footprintBox(sofa)).toEqual({ widthMm: 1200, depthMm: 1000 });
+    expect(pieceBounds(sofa)).toEqual({ left: 400, top: 0, right: 1600, bottom: 1000 });
+    expect(containsPoint(sofa, { x: 500, y: 300 })).toBe(true);
+    expect(containsPoint(sofa, { x: 1500, y: 900 })).toBe(true);
+    expect(containsPoint(sofa, { x: 500, y: 900 })).toBe(false);
+    expect(containsPoint({ ...sofa, shape: 'l-left' }, { x: 500, y: 900 })).toBe(true);
+  });
+
+  it('defaults the extra part to 60% of the depth, never wider than the body', () => {
+    expect(lExtra({ ...desk, shape: 'l-left' })).toEqual({ widthMm: 360, depthMm: 360 });
+    expect(lExtra({ ...desk, shape: 'l-left', extraWidthMm: 5000 }).widthMm).toBe(1200);
   });
 });
