@@ -14,6 +14,7 @@ import {
   pieceBounds,
   type RoomSize,
 } from '@/domain/planner';
+import type { StackMove } from '@/domain/stacking';
 import {
   formatDimensions,
   formatLength,
@@ -51,7 +52,17 @@ type Props = {
   onEditItem: (itemId: number) => void;
   /** Turns a one-off piece into furniture. */
   onSaveToFurniture: () => void;
+  /** Which ways the piece can move in the stacking order (over or under others). */
+  stackMoves: Record<StackMove, boolean>;
+  onRestack: (move: StackMove) => void;
 };
+
+const stackButtons: { label: string; move: StackMove }[] = [
+  { label: 'To back', move: 'back' },
+  { label: 'Backward', move: 'backward' },
+  { label: 'Forward', move: 'forward' },
+  { label: 'To front', move: 'front' },
+];
 
 /** Quick turns, shared with the fixture editor. */
 export const turns = [
@@ -82,6 +93,8 @@ export function PieceEditor({
   onClose,
   onEditItem,
   onSaveToFurniture,
+  stackMoves,
+  onRestack,
 }: Props) {
   const itemId = piece.itemId;
   const bounds = pieceBounds(piece);
@@ -89,6 +102,7 @@ export function PieceEditor({
   const [label, setLabel] = useState(piece.label);
   const [width, setWidth] = useState(lengthText(piece.widthMm, units));
   const [depth, setDepth] = useState(lengthText(piece.depthMm, units));
+  const [height, setHeight] = useState(lengthText(piece.heightMm, units));
   const distances = distancesFrom(piece, room, measureFrom);
   const [fromX, setFromX] = useState(lengthText(distances.x, units));
   const [fromY, setFromY] = useState(lengthText(distances.y, units));
@@ -100,6 +114,7 @@ export function PieceEditor({
   const parsed = {
     width: readLength(width, piece.widthMm, units),
     depth: readLength(depth, piece.depthMm, units),
+    height: readLength(height, piece.heightMm, units),
     left: readLength(fromX, distances.x, units),
     top: readLength(fromY, distances.y, units),
     extraWidth: readLength(extraWidth, piece.extraWidthMm, units),
@@ -142,6 +157,7 @@ export function PieceEditor({
       (isL && [ew, ed].some((p) => !p.valid || p.mm === 0)) ||
       !w.mm ||
       !d.mm ||
+      (itemId === null && (!parsed.height.valid || parsed.height.mm === 0)) ||
       l.mm === null ||
       t.mm === null ||
       degrees === null
@@ -154,6 +170,8 @@ export function PieceEditor({
       label: label.trim(),
       widthMm: w.mm,
       depthMm: d.mm,
+      // Linked pieces take their height from the furniture.
+      heightMm: itemId === null ? parsed.height.mm : piece.heightMm,
       rotationDeg: normalizeRotation(degrees),
       extraWidthMm: isL ? ew.mm : piece.extraWidthMm,
       extraDepthMm: isL ? ed.mm : piece.extraDepthMm,
@@ -171,7 +189,8 @@ export function PieceEditor({
           </AppText>
           <AppText variant="caption" muted>
             {formatDimensions(piece.widthMm, piece.depthMm, units)}
-            {isL ? ` + ${formatDimensions(extra.widthMm, extra.depthMm, units)}` : ''} ·{' '}
+            {isL ? ` + ${formatDimensions(extra.widthMm, extra.depthMm, units)}` : ''}
+            {piece.heightMm ? ` · ${formatLength(piece.heightMm, units)} high` : ''} ·{' '}
             {piece.rotationDeg}°
           </AppText>
         </View>
@@ -249,24 +268,67 @@ export function PieceEditor({
               error={sizeError(parsed.depth)}
               keyboardType="numbers-and-punctuation"
             />
+            <TextField
+              containerStyle={styles.grow}
+              label="Height"
+              placeholder="Optional"
+              value={height}
+              onChangeText={setHeight}
+              error={
+                showErrors && (!parsed.height.valid || parsed.height.mm === 0)
+                  ? 'Not a valid length'
+                  : null
+              }
+              keyboardType="numbers-and-punctuation"
+            />
           </View>
         </>
       ) : (
         // Name and size come from the furniture item, so layouts stay in sync with it.
         <View style={styles.linked}>
           <AppText variant="caption" muted style={styles.grow}>
-            From your furniture: name and size are edited there. Shape and overlap changes here
-            apply to it in every layout.
+            From your furniture: name, size and height are edited there.
+            {piece.heightMm ? '' : ' Add a height there to shade it by height.'} Shape and overlap
+            changes here apply to it in every layout.
           </AppText>
           <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
         </View>
       )}
       <ToggleRow
         label="Can overlap other pieces"
-        description="For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping."
+        description="For chairs that slide under a table. Drawn underneath and never flagged as overlapping."
         value={piece.canOverlap}
-        onValueChange={(canOverlap) => onChange({ ...piece, canOverlap })}
+        onValueChange={(canOverlap) =>
+          onChange({ ...piece, canOverlap, floorCovering: canOverlap && piece.floorCovering })
+        }
       />
+      <ToggleRow
+        label="Floor covering"
+        description="For rugs and mats. Always drawn under every other piece, and can overlap them."
+        value={piece.floorCovering}
+        onValueChange={(floorCovering) =>
+          onChange({ ...piece, floorCovering, canOverlap: floorCovering || piece.canOverlap })
+        }
+      />
+      <View style={styles.field}>
+        <AppText variant="label">Stacking</AppText>
+        <View style={styles.row}>
+          {stackButtons.map(({ label: stackLabel, move }) => (
+            <View key={move} style={styles.grow}>
+              <Button
+                label={stackLabel}
+                variant="secondary"
+                disabled={!stackMoves[move]}
+                onPress={() => onRestack(move)}
+              />
+            </View>
+          ))}
+        </View>
+        <AppText variant="caption" muted>
+          Moves it over or under the pieces it overlaps
+          {piece.floorCovering ? ' (other rugs and mats only)' : ''}.
+        </AppText>
+      </View>
       <PositionFields
         measureFrom={measureFrom}
         onChangeMeasureFrom={changeMeasureFrom}

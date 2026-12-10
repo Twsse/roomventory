@@ -7,6 +7,7 @@
  * its front edge facing down.
  */
 
+import { DEFAULT_SHADE_HEIGHT_MM } from './shading';
 import { MM_PER_INCH, type UnitSystem } from './units';
 
 export type RoomSize = { widthMm: number; lengthMm: number };
@@ -282,13 +283,35 @@ export function containsPoint(piece: PieceGeometry, point: Point): boolean {
   return piece.shape === 'l-left' ? localX <= -hw + extraWidth : localX >= hw - extraWidth;
 }
 
+/** What decides the order pieces are drawn in; see `drawOrder`. */
+export type Stackable = {
+  canOverlap: boolean;
+  /** A rug or mat: always drawn under every other piece. */
+  floorCovering?: boolean;
+  /** Set by moving a piece to the front or back; 0 until then. Higher is drawn later. */
+  stackOrder?: number;
+  heightMm?: number | null;
+};
+
 /**
- * Pieces in drawing order: those that can overlap others (rugs, chairs under a table) go
- * first, so they sit underneath; otherwise the order is kept. Hit testing uses the same
- * order, so a tap on a sofa standing on a rug picks the sofa.
+ * Pieces in drawing order (later pieces are drawn on top):
+ * 1. floor coverings (rugs, mats) go first, so they lie under everything;
+ * 2. then the manual stacking order, from moving pieces to the front or back;
+ * 3. then pieces that can overlap others (chairs under a table) before the rest;
+ * 4. then lower pieces before taller ones. A piece without a height counts as ordinary
+ *    furniture height. Pieces that are equal on all of these keep their order.
+ * Hit testing uses the same order, so a tap on a sofa standing on a rug picks the sofa.
  */
-export function drawOrder<T extends { canOverlap: boolean }>(pieces: readonly T[]): T[] {
-  return [...pieces.filter((p) => p.canOverlap), ...pieces.filter((p) => !p.canOverlap)];
+export function drawOrder<T extends Stackable>(pieces: readonly T[]): T[] {
+  const height = (p: T) => (p.heightMm && p.heightMm > 0 ? p.heightMm : DEFAULT_SHADE_HEIGHT_MM);
+  // Array sort is stable, so equal pieces keep the order they were added in.
+  return [...pieces].sort(
+    (a, b) =>
+      Number(Boolean(b.floorCovering)) - Number(Boolean(a.floorCovering)) ||
+      (a.stackOrder ?? 0) - (b.stackOrder ?? 0) ||
+      Number(b.canOverlap) - Number(a.canOverlap) ||
+      height(a) - height(b),
+  );
 }
 
 /** The topmost piece under `point` (later pieces are drawn on top), or null. */

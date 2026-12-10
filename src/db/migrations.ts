@@ -190,6 +190,20 @@ export const migrations: readonly string[] = [
   ALTER TABLE rooms ADD COLUMN floor TEXT NOT NULL DEFAULT 'plain'
     CHECK (floor IN ('plain', 'wood', 'tiles', 'carpet', 'stone'));
   `,
+  // 12: a height per piece (for shading), copied from the furniture for pieces placed from it
+  `
+  ALTER TABLE layout_items ADD COLUMN height_mm INTEGER;
+  UPDATE layout_items
+     SET height_mm = (SELECT NULLIF(i.height_mm, 0) FROM items i WHERE i.id = layout_items.item_id)
+   WHERE item_id IS NOT NULL;
+  `,
+  // 13: floor coverings (rugs, mats) that always lie under everything, and a manual stacking
+  // order per piece (0 everywhere until the user moves a piece to the front or back)
+  `
+  ALTER TABLE items ADD COLUMN floor_covering INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN floor_covering INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN stack_order INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

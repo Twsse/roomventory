@@ -96,6 +96,32 @@ describe('hit testing', () => {
     expect(ordered.map((p) => p.id)).toEqual([2, 1, 3]);
     expect(pieceAt(ordered, { x: 1000, y: 500 })?.id).toBe(3);
   });
+
+  it('draws lower pieces under taller ones, whatever order they were added in', () => {
+    const bed = { ...desk, id: 1, canOverlap: false, heightMm: 500 };
+    const rug = { ...desk, id: 2, canOverlap: false, heightMm: 10 };
+    const wardrobe = { ...desk, id: 3, canOverlap: false, heightMm: 2000 };
+    const unknown = { ...desk, id: 4, canOverlap: false, heightMm: null };
+    const chair = { ...desk, id: 5, canOverlap: true, heightMm: 900 };
+    const ordered = drawOrder([wardrobe, bed, unknown, rug, chair]);
+    expect(ordered.map((p) => p.id)).toEqual([5, 2, 1, 4, 3]);
+  });
+});
+
+describe('drawOrder with floor coverings and a manual order', () => {
+  it('keeps floor coverings under everything, even low pieces that can overlap', () => {
+    const rug = { ...desk, id: 1, canOverlap: true, floorCovering: true, heightMm: null };
+    const desk2 = { ...desk, id: 2, canOverlap: true, heightMm: 700 };
+    const lamp = { ...desk, id: 3, canOverlap: false, heightMm: 300 };
+    expect(drawOrder([desk2, lamp, rug]).map((p) => p.id)).toEqual([1, 2, 3]);
+  });
+
+  it('puts the manual order before overlap and height', () => {
+    const table = { ...desk, id: 1, canOverlap: false, stackOrder: 0 };
+    const chair = { ...desk, id: 2, canOverlap: true, stackOrder: 1 };
+    const rug = { ...desk, id: 3, canOverlap: true, floorCovering: true, stackOrder: 5 };
+    expect(drawOrder([table, chair, rug]).map((p) => p.id)).toEqual([3, 1, 2]);
+  });
 });
 
 describe('fitScale', () => {

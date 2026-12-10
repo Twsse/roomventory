@@ -48,6 +48,7 @@ export default function EditItemScreen() {
   const [tags, setTags] = useState('');
   const [notes, setNotes] = useState('');
   const [canOverlap, setCanOverlap] = useState(false);
+  const [floorCovering, setFloorCovering] = useState(false);
   const [shape, setShape] = useState<FootprintShape>('rect');
   const [extraWidth, setExtraWidth] = useState('');
   const [extraDepth, setExtraDepth] = useState('');
@@ -76,6 +77,7 @@ export default function EditItemScreen() {
         setTags(item.tags.join(', '));
         setNotes(item.notes);
         setCanOverlap(item.canOverlap);
+        setFloorCovering(item.floorCovering);
         setShape(item.shape);
         setExtraWidth(lengthText(item.extraWidthMm, units));
         setExtraDepth(lengthText(item.extraDepthMm, units));
@@ -140,6 +142,7 @@ export default function EditItemScreen() {
       depthMm: parsed.depthMm.mm,
       heightMm: parsed.heightMm.mm,
       canOverlap,
+      floorCovering,
       shape,
       extraWidthMm: isL ? parsedExtra.width.mm : null,
       extraDepthMm: isL ? parsedExtra.depth.mm : null,
@@ -245,9 +248,21 @@ export default function EditItemScreen() {
       <Card>
         <ToggleRow
           label="Can overlap other pieces"
-          description="For rugs, or chairs that slide under a table. Drawn underneath and never flagged as overlapping."
+          description="For chairs that slide under a table. Drawn underneath and never flagged as overlapping."
           value={canOverlap}
-          onValueChange={setCanOverlap}
+          onValueChange={(value) => {
+            setCanOverlap(value);
+            if (!value) setFloorCovering(false);
+          }}
+        />
+        <ToggleRow
+          label="Floor covering"
+          description="For rugs and mats. Always drawn under every other piece, and can overlap them."
+          value={floorCovering}
+          onValueChange={(value) => {
+            setFloorCovering(value);
+            if (value) setCanOverlap(true);
+          }}
         />
       </Card>
       <Card>

@@ -14,6 +14,7 @@ import {
   listPieces,
   renameLayout,
   savePieceAsItem,
+  setStackOrders,
   updatePiece,
   type PieceInput,
 } from './layouts-repository';
@@ -93,6 +94,8 @@ describe('layouts repository', () => {
       rotationDeg: 15,
       color: 'teal',
       canOverlap: true,
+      floorCovering: true,
+      stackOrder: 3,
       shape: 'l-left',
       extraWidthMm: 800,
       extraDepthMm: 600,
@@ -108,6 +111,31 @@ describe('layouts repository', () => {
     db.close();
   });
 
+  it('saves stacking orders for the layout only', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    const other = await createLayout(db, room, 'Other');
+    const first = await addPiece(db, layout, sofa);
+    const second = await addPiece(db, layout, sofa);
+    const elsewhere = await addPiece(db, other, sofa);
+
+    await setStackOrders(
+      db,
+      layout,
+      new Map([
+        [first, 1],
+        [second, 0],
+        [elsewhere, 5],
+      ]),
+    );
+    expect((await listPieces(db, layout)).map((p) => [p.id, p.stackOrder])).toEqual([
+      [first, 1],
+      [second, 0],
+    ]);
+    expect((await listPieces(db, other))[0].stackOrder).toBe(0);
+    db.close();
+  });
+
   it('adds, updates and deletes pieces', async () => {
     const { db, room } = await setup();
     const layout = await createLayout(db, room, 'Plan');
@@ -119,9 +147,12 @@ describe('layouts repository', () => {
       layoutId: layout,
       color: null,
       canOverlap: false,
+      floorCovering: false,
+      stackOrder: 0,
       shape: 'rect',
       extraWidthMm: null,
       extraDepthMm: null,
+      heightMm: null,
     });
 
     await updatePiece(db, { ...piece, xMm: 200, yMm: 300, rotationDeg: 90 });
@@ -205,6 +236,7 @@ describe('furniture in layouts', () => {
     depthMm: 600,
     heightMm: 750,
     canOverlap: false,
+    floorCovering: false,
     shape: 'rect',
     extraWidthMm: null,
     extraDepthMm: null,
@@ -238,9 +270,39 @@ describe('furniture in layouts', () => {
     });
     expect(other).toMatchObject({ label: 'Sofa', widthMm: 2000, canOverlap: false, shape: 'rect' });
 
+    expect(placed.heightMm).toBe(750);
+    expect(other.heightMm).toBeNull();
+
     // An unknown size keeps the piece's last known size.
     await updateItem(db, item, { ...desk, widthMm: null, depthMm: 0 });
     expect((await listPieces(db, layout))[0]).toMatchObject({ widthMm: 1400, depthMm: 600 });
+    db.close();
+  });
+
+  it('copies the item height to its pieces, and clears it with the item', async () => {
+    const { db, room } = await setup();
+    const item = await createItem(db, desk);
+    const layout = await createLayout(db, room, 'Plan');
+    await addPiece(db, layout, { ...sofa, itemId: item, heightMm: 750 });
+    await updateItem(db, item, { ...desk, heightMm: 1100 });
+    expect((await listPieces(db, layout))[0].heightMm).toBe(1100);
+    await updateItem(db, item, { ...desk, heightMm: null });
+    expect((await listPieces(db, layout))[0].heightMm).toBeNull();
+    const copy = await duplicateLayout(db, layout);
+    await updateItem(db, item, { ...desk, heightMm: 900 });
+    expect((await listPieces(db, copy))[0].heightMm).toBe(900);
+    db.close();
+  });
+
+  it('keeps a one-off piece height and rejects a bad one', async () => {
+    const { db, room } = await setup();
+    const layout = await createLayout(db, room, 'Plan');
+    const id = await addPiece(db, layout, { ...sofa, heightMm: 850 });
+    const [piece] = await listPieces(db, layout);
+    expect(piece).toMatchObject({ id, heightMm: 850 });
+    const itemId = await savePieceAsItem(db, piece, room);
+    expect((await getItem(db, itemId))?.heightMm).toBe(850);
+    await expect(addPiece(db, layout, { ...sofa, heightMm: 0 })).rejects.toThrow(/size/);
     db.close();
   });
 
@@ -254,6 +316,7 @@ describe('furniture in layouts', () => {
 
     await setItemPlanOptions(db, item, {
       canOverlap: true,
+      floorCovering: true,
       shape: 'round',
       extraWidthMm: null,
       extraDepthMm: null,
@@ -261,12 +324,15 @@ describe('furniture in layouts', () => {
     expect(await getItem(db, item)).toMatchObject({
       name: 'Desk',
       canOverlap: true,
+      floorCovering: true,
       shape: 'round',
     });
-    expect((await listPieces(db, layout)).map((p) => [p.canOverlap, p.shape])).toEqual([
-      [true, 'round'],
-      [true, 'round'],
-      [false, 'rect'],
+    expect(
+      (await listPieces(db, layout)).map((p) => [p.canOverlap, p.floorCovering, p.shape]),
+    ).toEqual([
+      [true, true, 'round'],
+      [true, true, 'round'],
+      [false, false, 'rect'],
     ]);
     db.close();
   });

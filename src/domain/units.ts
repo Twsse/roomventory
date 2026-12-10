@@ -26,10 +26,16 @@ export function formatLength(mm: number, system: UnitSystem): string {
   return `${feet}′ ${inches}″`;
 }
 
-/** "200 × 90 cm" style pair, e.g. for furniture footprints. */
-export function formatDimensions(a: number, b: number, system: UnitSystem): string {
-  if (system === 'metric') return `${round(a / 10, 1)} × ${round(b / 10, 1)} cm`;
-  return `${formatLength(a, system)} × ${formatLength(b, system)}`;
+/** "200 × 90 cm" style pair, or "200 × 90 × 80 cm" with a third size (e.g. a height). */
+export function formatDimensions(
+  a: number,
+  b: number,
+  system: UnitSystem,
+  c?: number | null,
+): string {
+  const sizes = c ? [a, b, c] : [a, b];
+  if (system === 'metric') return `${sizes.map((mm) => round(mm / 10, 1)).join(' × ')} cm`;
+  return sizes.map((mm) => formatLength(mm, system)).join(' × ');
 }
 
 const METRIC_FACTORS: Record<string, number> = { mm: 1, cm: 10, m: 1000 };

@@ -20,6 +20,7 @@ async function setup() {
     depthMm: null,
     heightMm: null,
     canOverlap: false,
+    floorCovering: false,
     shape: 'rect',
     extraWidthMm: null,
     extraDepthMm: null,

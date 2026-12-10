@@ -69,7 +69,7 @@ export function PlacementTray({
             }
             label={item.name}
             detail={[
-              formatDimensions(item.widthMm, item.depthMm, units),
+              formatDimensions(item.widthMm, item.depthMm, units, item.heightMm),
               fitsInRoom(footprintBox(item), room) ? null : "Doesn't fit",
               placedLabel(item),
             ]

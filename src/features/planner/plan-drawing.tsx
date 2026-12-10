@@ -14,6 +14,7 @@ import {
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
 import { nearestWallGaps, type WallGap } from '@/domain/dimensions';
+import { pieceShade } from '@/domain/shading';
 import { floorPattern, type FloorKind } from '@/domain/floors';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
@@ -183,6 +184,7 @@ export function PlanDrawing({
             selected={piece.id === selectedId}
             label={labels ?? false}
             severity={severities?.get(piece.id)}
+            shadowScale={wallPx / WALL_PX.editor}
           />
         ))}
         <Path d={wallPath(room, scale, wallPx)} fill={colors.textMuted} fillRule="evenodd" />
@@ -520,15 +522,20 @@ function PieceShape({
   selected,
   label: showLabels,
   severity,
+  shadowScale,
 }: {
   piece: LayoutPiece;
   scale: number;
   selected: boolean;
   label: boolean;
   severity?: Severity;
+  /** Shrinks the shadows in thumbnails; 1 in the editor. */
+  shadowScale: number;
 }) {
   const colors = useTheme();
   const accents = useAccents();
+  const shade = pieceShade(piece.heightMm, selected);
+  const shadowPx = shade.shadowPx * shadowScale;
   // Problems override the piece's own colour, so warnings always read the same.
   const tint =
     severity === 'error'
@@ -550,19 +557,30 @@ function PieceShape({
   const showLabel =
     showLabels && maxChars >= 2 && (bounds.bottom - bounds.top) * scale >= LABEL_SIZE;
 
+  // Taller pieces are filled stronger (see `pieceShade`).
   const outline = {
     fill: tint,
-    fillOpacity: selected ? 0.35 : 0.15,
+    fillOpacity: shade.fillOpacity,
     stroke: tint,
     strokeWidth: selected ? 2.5 : oneOff ? 1.5 : 1,
     strokeDasharray: oneOff ? '5 3' : undefined,
   };
+  const shadowStyle = { fill: colors.planShadow, stroke: 'none' };
   const toPx = (list: Point[]) => list.map((p) => `${p.x * scale},${p.y * scale}`).join(' ');
   const rad = (piece.rotationDeg * Math.PI) / 180;
   // An L's label sits on its body, not on the extra part.
   const labelOffset = bodyOffset(piece);
   const labelX = piece.xMm - labelOffset * Math.sin(rad);
   const labelY = piece.yMm + labelOffset * Math.cos(rad);
+
+  // The plain outline in a given style; the shadow is the same shape, flat and offset.
+  function silhouette(style: typeof outline | typeof shadowStyle) {
+    if (piece.shape === 'round') {
+      return <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...style} />;
+    }
+    if (lShaped) return <Polygon points={toPx(lOutline(piece).outline)} {...style} />;
+    return <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...style} />;
+  }
 
   let body;
   if (piece.shape === 'round') {
@@ -594,12 +612,18 @@ function PieceShape({
     );
   }
 
+  const x = piece.xMm * scale;
+  const y = piece.yMm * scale;
   return (
     <G>
-      <G
-        transform={`translate(${piece.xMm * scale} ${piece.yMm * scale}) rotate(${piece.rotationDeg})`}>
-        {body}
-      </G>
+      {shadowPx > 0 ? (
+        // Light from above: the shadow falls down and a little to the right, whatever the turn.
+        <G
+          transform={`translate(${x + shadowPx * 0.5} ${y + shadowPx}) rotate(${piece.rotationDeg})`}>
+          {silhouette(shadowStyle)}
+        </G>
+      ) : null}
+      <G transform={`translate(${x} ${y}) rotate(${piece.rotationDeg})`}>{body}</G>
       {showLabel ? (
         // Drawn unrotated, so labels stay readable whichever way the piece faces.
         <SvgText

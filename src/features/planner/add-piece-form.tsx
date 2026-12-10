@@ -11,35 +11,50 @@ type Props = {
   onToggle: () => void;
   units: UnitSystem;
   room: RoomSize;
-  onAdd: (piece: { label: string; widthMm: number; depthMm: number }) => Promise<void>;
+  onAdd: (piece: {
+    label: string;
+    widthMm: number;
+    depthMm: number;
+    heightMm: number | null;
+  }) => Promise<void>;
 };
 
-/** Adds an ad-hoc piece (not from the Furniture tab) by name and footprint. */
+/** Adds an ad-hoc piece (not from the Furniture tab) by name, footprint and optional height. */
 export function AddPieceForm({ open, onToggle, units, room, onAdd }: Props) {
   const colors = useTheme();
   const [label, setLabel] = useState('');
   const [width, setWidth] = useState('');
   const [depth, setDepth] = useState('');
+  const [height, setHeight] = useState('');
   const [showErrors, setShowErrors] = useState(false);
 
   const parsedWidth = readLength(width, null, units);
   const parsedDepth = readLength(depth, null, units);
+  const parsedHeight = readLength(height, null, units);
   const tooBig =
     !!parsedWidth.mm &&
     !!parsedDepth.mm &&
     !fitsInRoom({ widthMm: parsedWidth.mm, depthMm: parsedDepth.mm }, room);
+  // Optional: empty is fine, but anything typed must be a real length.
+  const heightOk = parsedHeight.valid && parsedHeight.mm !== 0;
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && !p.mm ? 'Enter a size' : null;
 
   async function add() {
-    if (label.trim() === '' || !parsedWidth.mm || !parsedDepth.mm) {
+    if (label.trim() === '' || !parsedWidth.mm || !parsedDepth.mm || !heightOk) {
       setShowErrors(true);
       return;
     }
-    await onAdd({ label: label.trim(), widthMm: parsedWidth.mm, depthMm: parsedDepth.mm });
+    await onAdd({
+      label: label.trim(),
+      widthMm: parsedWidth.mm,
+      depthMm: parsedDepth.mm,
+      heightMm: parsedHeight.mm || null,
+    });
     setLabel('');
     setWidth('');
     setDepth('');
+    setHeight('');
     setShowErrors(false);
   }
 
@@ -67,6 +82,15 @@ export function AddPieceForm({ open, onToggle, units, room, onAdd }: Props) {
           value={depth}
           onChangeText={setDepth}
           error={sizeError(parsedDepth)}
+          keyboardType="numbers-and-punctuation"
+        />
+        <TextField
+          containerStyle={styles.grow}
+          label="Height"
+          placeholder="Optional"
+          value={height}
+          onChangeText={setHeight}
+          error={showErrors && !heightOk ? 'Not a valid length' : null}
           keyboardType="numbers-and-punctuation"
         />
       </View>

@@ -14,6 +14,8 @@ describe('formatLength', () => {
 
   it('formats a footprint', () => {
     expect(formatDimensions(2000, 900, 'metric')).toBe('200 × 90 cm');
+    expect(formatDimensions(2000, 900, 'metric', 800)).toBe('200 × 90 × 80 cm');
+    expect(formatDimensions(2000, 900, 'metric', null)).toBe('200 × 90 cm');
   });
 });
 

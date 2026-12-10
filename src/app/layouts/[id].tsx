@@ -14,6 +14,7 @@ import {
   listPieces,
   renameLayout,
   savePieceAsItem,
+  setStackOrders,
   updatePiece,
   type Layout,
   type LayoutPiece,
@@ -50,6 +51,7 @@ import {
   type MeasureFrom,
   type RoomSize,
 } from '@/domain/planner';
+import { nextStackOrder, restack, type StackMove } from '@/domain/stacking';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
 import { FixtureEditor } from '@/features/planner/fixture-editor';
@@ -297,11 +299,12 @@ export default function LayoutEditorScreen() {
   async function savePiece(next: LayoutPiece) {
     const { itemId } = next;
     const previous = pieces.find((piece) => piece.id === next.id);
-    const { canOverlap, shape, extraWidthMm, extraDepthMm } = next;
+    const { canOverlap, floorCovering, shape, extraWidthMm, extraDepthMm } = next;
     if (
       itemId !== null &&
       previous &&
       (previous.canOverlap !== canOverlap ||
+        previous.floorCovering !== floorCovering ||
         previous.shape !== shape ||
         previous.extraWidthMm !== extraWidthMm ||
         previous.extraDepthMm !== extraDepthMm)
@@ -312,17 +315,33 @@ export default function LayoutEditorScreen() {
           piece.id === next.id
             ? next
             : piece.itemId === itemId
-              ? { ...piece, canOverlap, shape, extraWidthMm, extraDepthMm }
+              ? { ...piece, canOverlap, floorCovering, shape, extraWidthMm, extraDepthMm }
               : piece,
         ),
       );
-      await setItemPlanOptions(db, itemId, { canOverlap, shape, extraWidthMm, extraDepthMm });
+      await setItemPlanOptions(db, itemId, {
+        canOverlap,
+        floorCovering,
+        shape,
+        extraWidthMm,
+        extraDepthMm,
+      });
       await updatePiece(db, next);
       reloadItems();
       return;
     }
     setPieces((current) => current.map((piece) => (piece.id === next.id ? next : piece)));
     await updatePiece(db, next);
+  }
+
+  /** Moves a piece over or under the others; see `restack`. */
+  async function restackPiece(piece: LayoutPiece, move: StackMove) {
+    const orders = restack(pieces, piece.id, move);
+    if (!orders) return;
+    setPieces((current) =>
+      current.map((p) => (orders.has(p.id) ? { ...p, stackOrder: orders.get(p.id)! } : p)),
+    );
+    await setStackOrders(db, layout!.id, orders);
   }
 
   async function removePiece(piece: LayoutPiece) {
@@ -343,9 +362,13 @@ export default function LayoutEditorScreen() {
       yMm: centre.y,
       color: piece.color ?? null,
       canOverlap: piece.canOverlap ?? false,
+      floorCovering: piece.floorCovering ?? false,
+      // New pieces go on top once the layout has a manual order.
+      stackOrder: nextStackOrder(pieces),
       shape: piece.shape ?? 'rect',
       extraWidthMm: piece.extraWidthMm ?? null,
       extraDepthMm: piece.extraDepthMm ?? null,
+      heightMm: piece.heightMm ?? null,
     };
     const pieceId = await addPiece(db, layout!.id, placed);
     setPieces((current) => [...current, { ...placed, id: pieceId, layoutId: layout!.id }]);
@@ -359,9 +382,11 @@ export default function LayoutEditorScreen() {
     widthMm: number;
     depthMm: number;
     canOverlap?: boolean;
+    floorCovering?: boolean;
     shape?: FootprintShape;
     extraWidthMm?: number | null;
     extraDepthMm?: number | null;
+    heightMm?: number | null;
   }) {
     return insert({ ...input, xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2, rotationDeg: 0 });
   }
@@ -467,6 +492,13 @@ export default function LayoutEditorScreen() {
         onClose={() => selectPiece(null)}
         onEditItem={editItem}
         onSaveToFurniture={() => saveToFurniture(selected)}
+        stackMoves={{
+          front: restack(pieces, selected.id, 'front') !== null,
+          forward: restack(pieces, selected.id, 'forward') !== null,
+          backward: restack(pieces, selected.id, 'backward') !== null,
+          back: restack(pieces, selected.id, 'back') !== null,
+        }}
+        onRestack={(move) => restackPiece(selected, move)}
         measureFrom={measureFrom}
         onMeasureFromChange={setMeasureFrom}
       />
@@ -493,9 +525,11 @@ export default function LayoutEditorScreen() {
             widthMm: item.widthMm,
             depthMm: item.depthMm,
             canOverlap: item.canOverlap,
+            floorCovering: item.floorCovering,
             shape: item.shape,
             extraWidthMm: item.extraWidthMm,
             extraDepthMm: item.extraDepthMm,
+            heightMm: item.heightMm || null,
           })
         }
         onAddSize={(item) => editItem(item.id)}

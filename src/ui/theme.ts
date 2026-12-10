@@ -27,6 +27,8 @@ export const palette = {
     /** Cards rely on their shadow in light mode, so the outline is barely there. */
     cardBorder: '#ECE6DC',
     cardShadow: '0px 1px 2px rgba(42, 37, 32, 0.05), 0px 6px 16px rgba(42, 37, 32, 0.07)',
+    /** Shadows under taller pieces in the room planner. */
+    planShadow: 'rgba(42, 37, 32, 0.22)',
   },
   dark: {
     background: '#161412',
@@ -47,6 +49,8 @@ export const palette = {
     /** Shadows barely show on dark backgrounds, so dark cards keep a visible outline. */
     cardBorder: '#3A3530',
     cardShadow: '0px 1px 2px rgba(0, 0, 0, 0.35), 0px 6px 16px rgba(0, 0, 0, 0.25)',
+    /** Shadows under taller pieces in the room planner. */
+    planShadow: 'rgba(0, 0, 0, 0.6)',
   },
 } as const;
 
