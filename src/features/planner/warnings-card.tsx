@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet } from 'react-native';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
+import { fixtureName } from '@/domain/fixtures';
 import { severity, type PlanWarning } from '@/domain/geometry';
 import { AppText, Card, radius, spacing, useTheme } from '@/ui';
 
@@ -19,6 +20,8 @@ function describe(warning: PlanWarning, name: (id: number) => string) {
       return `${name(warning.pieceIds[0])} overlaps ${name(warning.pieceIds[1])}`;
     case 'outside':
       return `${name(warning.pieceIds[0])} sticks out of the room`;
+    case 'hits-fixture':
+      return `${name(warning.pieceIds[0])} overlaps ${fixtureName(warning.fixture)} (built-in)`;
     case 'blocks-opening':
       return warning.opening.kind === 'door'
         ? `${name(warning.pieceIds[0])} is in the way of the door on the ${warning.opening.wall} wall`

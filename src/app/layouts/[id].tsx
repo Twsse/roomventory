@@ -19,10 +19,19 @@ import {
   type LayoutPiece,
   type PieceInput,
 } from '@/db/layouts-repository';
+import { addFixture, deleteFixture, listFixtures, updateFixture } from '@/db/fixtures-repository';
 import { addOpening, deleteOpening, listOpenings, updateOpening } from '@/db/openings-repository';
 import { getRoom } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import type { AccentName } from '@/domain/colors';
+import {
+  againstWall,
+  fitFixturesToRoom,
+  FIXTURE_DEFAULTS,
+  keepInRoom,
+  type Fixture,
+  type FixtureKind,
+} from '@/domain/fixtures';
 import { layoutWarnings } from '@/domain/geometry';
 import {
   centredOffset,
@@ -40,6 +49,8 @@ import {
 } from '@/domain/planner';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
+import { FixtureEditor } from '@/features/planner/fixture-editor';
+import { FixturesCard } from '@/features/planner/fixtures-card';
 import { LayoutCanvas } from '@/features/planner/layout-canvas';
 import { OpeningEditor } from '@/features/planner/opening-editor';
 import { OpeningsCard } from '@/features/planner/openings-card';
@@ -85,9 +96,11 @@ export default function LayoutEditorScreen() {
   const [data, setData] = useState<Loaded>();
   const [pieces, setPieces] = useState<LayoutPiece[]>([]);
   const [openings, setOpenings] = useState<Opening[]>([]);
-  // At most one of these is set: a piece or a door/window can be selected.
+  const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  // At most one of these is set: a piece, a door/window or a fixture can be selected.
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedOpeningId, setSelectedOpeningId] = useState<number | null>(null);
+  const [selectedFixtureId, setSelectedFixtureId] = useState<number | null>(null);
   const [snap, setSnap] = useState<'on' | 'off'>('on');
   // Everything reloads on focus, so furniture edited elsewhere (names, sizes) shows on return.
   const { data: items, reload: reloadItems } = useFocusQuery(
@@ -100,9 +113,13 @@ export default function LayoutEditorScreen() {
       (async () => {
         const layout = await getLayout(db, id);
         const room = layout ? await getRoom(db, layout.roomId) : null;
-        const [loadedPieces, loadedOpenings] = layout
-          ? await Promise.all([listPieces(db, id), listOpenings(db, layout.roomId)])
-          : [[], []];
+        const [loadedPieces, loadedOpenings, loadedFixtures] = layout
+          ? await Promise.all([
+              listPieces(db, id),
+              listOpenings(db, layout.roomId),
+              listFixtures(db, layout.roomId),
+            ])
+          : [[], [], []];
         if (!active) return;
         const size =
           room?.widthMm && room.lengthMm
@@ -111,6 +128,7 @@ export default function LayoutEditorScreen() {
         setData({ layout, roomName: room?.name ?? '', roomColor: room?.color ?? null, size });
         setPieces(loadedPieces);
         setOpenings(loadedOpenings);
+        setFixtures(size ? fitFixturesToRoom(loadedFixtures, size) : loadedFixtures);
       })();
       return () => {
         active = false;
@@ -149,7 +167,8 @@ export default function LayoutEditorScreen() {
   const grid = gridFor(units);
   const selected = pieces.find((piece) => piece.id === selectedId) ?? null;
   const selectedOpening = openings.find((opening) => opening.id === selectedOpeningId) ?? null;
-  const warnings = layoutWarnings(pieces, size, openings);
+  const selectedFixture = fixtures.find((fixture) => fixture.id === selectedFixtureId) ?? null;
+  const warnings = layoutWarnings(pieces, size, openings, fixtures);
   const selectedWarnings = selected
     ? warnings.filter((warning) => warning.pieceIds.some((id) => id === selected.id))
     : warnings;
@@ -165,11 +184,63 @@ export default function LayoutEditorScreen() {
   function selectPiece(pieceId: number | null) {
     setSelectedId(pieceId);
     setSelectedOpeningId(null);
+    setSelectedFixtureId(null);
   }
 
   function selectOpening(openingId: number | null) {
     setSelectedOpeningId(openingId);
     setSelectedId(null);
+    setSelectedFixtureId(null);
+  }
+
+  function selectFixture(fixtureId: number | null) {
+    setSelectedFixtureId(fixtureId);
+    setSelectedId(null);
+    setSelectedOpeningId(null);
+  }
+
+  async function saveFixture(next: Fixture) {
+    setFixtures((current) => current.map((f) => (f.id === next.id ? next : f)));
+    await updateFixture(db, next);
+  }
+
+  async function removeFixture(fixture: Fixture) {
+    selectFixture(null);
+    setFixtures((current) => current.filter((f) => f.id !== fixture.id));
+    await deleteFixture(db, fixture.id);
+  }
+
+  /** Saves a new fixture for the room and selects it. */
+  async function insertFixture(input: Omit<Fixture, 'id'>) {
+    const fixtureId = await addFixture(db, layout!.roomId, input);
+    setFixtures((current) => [...current, { ...input, id: fixtureId }]);
+    selectFixture(fixtureId);
+  }
+
+  /** Adds a fixture of its typical size against the middle of the top wall. */
+  function newFixture(kind: FixtureKind) {
+    const { widthMm, depthMm } = FIXTURE_DEFAULTS[kind];
+    const middle = { xMm: size!.widthMm / 2, yMm: size!.lengthMm / 2 };
+    const placed = againstWall(
+      { kind, label: null, ...middle, widthMm, depthMm, rotationDeg: 0 },
+      'top',
+      size!,
+    );
+    return insertFixture(placed);
+  }
+
+  /** Adds a copy beside the fixture along its wall, e.g. the next stretch of counter. */
+  function duplicateFixture(fixture: Fixture) {
+    const { id: _id, ...copy } = fixture;
+    const rad = (fixture.rotationDeg * Math.PI) / 180;
+    const along = { x: Math.cos(rad), y: Math.sin(rad) };
+    const placed = {
+      ...copy,
+      xMm: fixture.xMm + along.x * fixture.widthMm,
+      yMm: fixture.yMm + along.y * fixture.widthMm,
+    };
+    const centre = keepInRoom(placed, size!);
+    return insertFixture({ ...placed, xMm: centre.x, yMm: centre.y });
   }
 
   async function saveOpening(next: Opening) {
@@ -323,7 +394,18 @@ export default function LayoutEditorScreen() {
     router.back();
   }
 
-  const panel = selectedOpening ? (
+  const panel = selectedFixture ? (
+    <FixtureEditor
+      key={JSON.stringify(selectedFixture)}
+      fixture={selectedFixture}
+      room={size}
+      units={units}
+      onChange={saveFixture}
+      onDelete={() => removeFixture(selectedFixture)}
+      onDuplicate={() => duplicateFixture(selectedFixture)}
+      onClose={() => selectFixture(null)}
+    />
+  ) : selectedOpening ? (
     <OpeningEditor
       key={JSON.stringify(selectedOpening)}
       opening={selectedOpening}
@@ -352,8 +434,8 @@ export default function LayoutEditorScreen() {
   ) : (
     <>
       <AppText variant="caption" muted>
-        Tap a piece to select it, drag to move it. Tap a door or window to edit it. Changes save
-        automatically.
+        Tap a piece or fixture to select it, drag to move it. Tap a door or window to edit it.
+        Changes save automatically.
       </AppText>
       {pieces.length > 0 ? warningsCard : null}
       <PlacementTray
@@ -383,6 +465,7 @@ export default function LayoutEditorScreen() {
         onAdd={(input) => place({ ...input, itemId: null })}
       />
       <OpeningsCard openings={openings} units={units} onSelect={selectOpening} onAdd={newOpening} />
+      <FixturesCard fixtures={fixtures} units={units} onSelect={selectFixture} onAdd={newFixture} />
       <Card>
         <AppText variant="heading">Layout</AppText>
         <InlineInput value={layout.name} buttonLabel="Rename" onSubmit={rename} />
@@ -423,13 +506,17 @@ export default function LayoutEditorScreen() {
               room={size}
               pieces={pieces}
               openings={openings}
+              fixtures={fixtures}
               selectedId={selectedId}
               selectedOpeningId={selectedOpeningId}
+              selectedFixtureId={selectedFixtureId}
               grid={grid}
               snap={snap === 'on'}
               onSelect={selectPiece}
               onSelectOpening={selectOpening}
+              onSelectFixture={selectFixture}
               onMove={savePiece}
+              onMoveFixture={saveFixture}
             />
           </View>
           <View style={styles.caption}>
@@ -446,11 +533,13 @@ export default function LayoutEditorScreen() {
           {/* Keyed by what is selected (not its values), so it fades only when that changes. */}
           <Animated.View
             key={
-              selectedOpening
-                ? `opening-${selectedOpening.id}`
-                : selected
-                  ? `piece-${selected.id}`
-                  : 'layout'
+              selectedFixture
+                ? `fixture-${selectedFixture.id}`
+                : selectedOpening
+                  ? `opening-${selectedOpening.id}`
+                  : selected
+                    ? `piece-${selected.id}`
+                    : 'layout'
             }
             entering={enterFade}
             style={styles.panelContent}>

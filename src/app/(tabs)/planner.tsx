@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/database-provider';
 import { createLayout, listAllLayoutsWithPieces } from '@/db/layouts-repository';
+import { listAllFixtures } from '@/db/fixtures-repository';
+import { fitFixturesToRoom } from '@/domain/fixtures';
 import { listAllOpenings } from '@/db/openings-repository';
 import { createRoom, listRooms, type RoomSummary } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
@@ -38,12 +40,13 @@ export default function PlannerScreen() {
   const accents = useAccents();
   const { data, reload } = useFocusQuery(
     useCallback(async () => {
-      const [rooms, layouts, openings] = await Promise.all([
+      const [rooms, layouts, openings, fixtures] = await Promise.all([
         listRooms(db),
         listAllLayoutsWithPieces(db),
         listAllOpenings(db),
+        listAllFixtures(db),
       ]);
-      return { rooms, layouts, openings };
+      return { rooms, layouts, openings, fixtures };
     }, [db]),
   );
 
@@ -73,6 +76,7 @@ export default function PlannerScreen() {
       {data?.rooms.map((room) => {
         const layouts = data.layouts.filter((layout) => layout.roomId === room.id);
         const openings = data.openings.filter((opening) => opening.roomId === room.id);
+        const fixtures = data.fixtures.filter((fixture) => fixture.roomId === room.id);
         const size =
           room.widthMm !== null && room.lengthMm !== null
             ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
@@ -99,6 +103,7 @@ export default function PlannerScreen() {
                     layout={layout}
                     room={size}
                     openings={openings}
+                    fixtures={fitFixturesToRoom(fixtures, size)}
                     tint={accents[room.color]}
                     onPress={() => openLayout(layout.id)}
                   />

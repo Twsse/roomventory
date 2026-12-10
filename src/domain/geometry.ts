@@ -3,6 +3,7 @@
  * rotated rectangles, ellipses or L shapes (see `planner.ts` for the coordinate system).
  */
 
+import type { Fixture } from './fixtures';
 import { keepClearZones, openingFrame, WALL_THICKNESS_MM, type Opening } from './openings';
 import { localParts, pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
 
@@ -143,6 +144,7 @@ export function fitsInRoom(footprint: { widthMm: number; depthMm: number }, room
 export type PlanWarning =
   | { kind: 'overlap'; pieceIds: [number, number] }
   | { kind: 'outside'; pieceIds: [number] }
+  | { kind: 'hits-fixture'; pieceIds: [number]; fixture: Fixture }
   | { kind: 'blocks-opening'; pieceIds: [number]; opening: Opening };
 
 /** Errors are drawn red; warnings (amber) are pieces in the way of a door or window. */
@@ -153,14 +155,16 @@ export function severity(warning: PlanWarning): Severity {
 }
 
 /**
- * Everything wrong with a layout: pieces outside the room and overlapping pieces (errors),
- * then pieces in a door's swing or right in front of a door or window (warnings).
- * Pieces marked `canOverlap` (rugs, chairs under a table) never count as overlapping.
+ * Everything wrong with a layout: pieces outside the room, overlapping pieces and pieces
+ * standing on a fixture (errors), then pieces in a door's swing or right in front of a door
+ * or window (warnings). Pieces marked `canOverlap` (rugs, chairs under a table) never count
+ * as overlapping. Fixtures may overlap each other (a sink set into a counter).
  */
 export function layoutWarnings<T extends PieceGeometry & { id: number; canOverlap?: boolean }>(
   pieces: readonly T[],
   room: RoomSize,
   openings: readonly Opening[] = [],
+  fixtures: readonly Fixture[] = [],
 ): PlanWarning[] {
   const errors: PlanWarning[] = [];
   const warnings: PlanWarning[] = [];
@@ -173,6 +177,11 @@ export function layoutWarnings<T extends PieceGeometry & { id: number; canOverla
       if (!b.canOverlap && overlaps(a, b)) errors.push({ kind: 'overlap', pieceIds: [a.id, b.id] });
     }
     const parts = pieceParts(a);
+    for (const fixture of a.canOverlap ? [] : fixtures) {
+      if (partsOverlap(parts, pieceParts(fixture))) {
+        errors.push({ kind: 'hits-fixture', pieceIds: [a.id], fixture });
+      }
+    }
     for (const { opening, zones: areas } of zones) {
       if (partsOverlap(parts, areas)) {
         warnings.push({ kind: 'blocks-opening', pieceIds: [a.id], opening });

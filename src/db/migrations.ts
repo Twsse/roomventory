@@ -169,6 +169,22 @@ export const migrations: readonly string[] = [
   ALTER TABLE layout_items ADD COLUMN extra_width_mm INTEGER;
   ALTER TABLE layout_items ADD COLUMN extra_depth_mm INTEGER;
   `,
+  // 10: built-in fixtures (counters, sinks, toilets…), stored per room like doors and windows
+  `
+  CREATE TABLE room_fixtures (
+    id INTEGER PRIMARY KEY NOT NULL,
+    room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN
+      ('counter', 'sink', 'stove', 'fridge', 'toilet', 'washbasin', 'bathtub', 'shower', 'other')),
+    label TEXT,
+    x_mm INTEGER NOT NULL,
+    y_mm INTEGER NOT NULL,
+    width_mm INTEGER NOT NULL,
+    depth_mm INTEGER NOT NULL,
+    rotation_deg REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX room_fixtures_room_id ON room_fixtures(room_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

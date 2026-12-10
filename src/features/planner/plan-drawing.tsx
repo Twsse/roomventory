@@ -1,4 +1,5 @@
 import {
+  Circle,
   Ellipse,
   G,
   Line,
@@ -11,6 +12,7 @@ import {
 } from 'react-native-svg';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
+import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
 import {
@@ -54,6 +56,8 @@ type Props = {
   pieces: LayoutPiece[];
   /** Doors and windows in the walls. */
   openings?: readonly Opening[];
+  /** Built-in fixtures, drawn under the furniture. */
+  fixtures?: readonly Fixture[];
   size: { width: number; height: number };
   padding: number;
   /** Wall thickness in pixels; see WALL_PX. */
@@ -62,6 +66,7 @@ type Props = {
   grid?: { stepMm: number; majorEvery: number };
   selectedId?: number | null;
   selectedOpeningId?: number | null;
+  selectedFixtureId?: number | null;
   labels?: boolean;
   /** Pieces with problems, drawn red (error) or amber (warning). */
   severities?: Map<number, Severity>;
@@ -72,12 +77,14 @@ export function PlanDrawing({
   room,
   pieces,
   openings = [],
+  fixtures = [],
   size,
   padding,
   wallPx,
   grid,
   selectedId,
   selectedOpeningId,
+  selectedFixtureId,
   labels,
   severities,
 }: Props) {
@@ -127,6 +134,15 @@ export function PlanDrawing({
             scale={scale}
             wallMm={wallMm}
             selected={opening.id === selectedOpeningId}
+          />
+        ))}
+        {fixtureDrawOrder(fixtures).map((fixture) => (
+          <FixtureShape
+            key={fixture.id}
+            fixture={fixture}
+            scale={scale}
+            selected={fixture.id === selectedFixtureId}
+            label={labels ?? false}
           />
         ))}
         {drawOrder(pieces).map((piece) => (
@@ -234,6 +250,163 @@ function OpeningShape({
             strokeWidth={1}
           />
         </>
+      ) : null}
+    </G>
+  );
+}
+
+/** How many characters of a label fit across `widthPx`, and whether it fits at all. */
+function fitLabel(text: string, widthPx: number, heightPx: number): string | null {
+  const maxChars = Math.floor(widthPx / (LABEL_SIZE * 0.6));
+  if (maxChars < 2 || heightPx < LABEL_SIZE) return null;
+  return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1)}…`;
+}
+
+/**
+ * A built-in fixture: a flat wall-coloured shape with a simple symbol for its kind (sink
+ * basin, stove rings, toilet bowl…), so it reads as part of the room, not furniture.
+ */
+function FixtureShape({
+  fixture,
+  scale,
+  selected,
+  label: showLabels,
+}: {
+  fixture: Fixture;
+  scale: number;
+  selected: boolean;
+  label: boolean;
+}) {
+  const colors = useTheme();
+  const stroke = selected ? colors.primary : colors.textMuted;
+  const w = fixture.widthMm * scale;
+  const d = fixture.depthMm * scale;
+  const short = Math.min(w, d);
+  const line = { fill: 'none', stroke, strokeWidth: 1 };
+
+  let symbol = null;
+  switch (fixture.kind) {
+    case 'sink': {
+      const m = short * 0.15;
+      symbol = (
+        <>
+          <Rect
+            x={-w / 2 + m}
+            y={-d / 2 + m}
+            width={w - 2 * m}
+            height={d - 2 * m}
+            rx={m}
+            {...line}
+          />
+          <Circle cx={0} cy={-d / 2 + m * 1.8} r={short * 0.05} {...line} />
+        </>
+      );
+      break;
+    }
+    case 'washbasin':
+      symbol = (
+        <>
+          <Ellipse cx={0} cy={d * 0.05} rx={w * 0.35} ry={d * 0.3} {...line} />
+          <Circle cx={0} cy={-d * 0.35} r={short * 0.05} {...line} />
+        </>
+      );
+      break;
+    case 'stove':
+      symbol = (
+        <>
+          {[-1, 1].flatMap((sx) =>
+            [-1, 1].map((sy) => (
+              <Circle
+                key={`${sx}${sy}`}
+                cx={(sx * w) / 4}
+                cy={(sy * d) / 4}
+                r={short * 0.15}
+                {...line}
+              />
+            )),
+          )}
+        </>
+      );
+      break;
+    case 'fridge':
+      symbol = <Line x1={-w / 2} y1={d * 0.38} x2={w / 2} y2={d * 0.38} {...line} />;
+      break;
+    case 'toilet': {
+      const tank = d * 0.28;
+      symbol = (
+        <>
+          <Line x1={-w / 2} y1={-d / 2 + tank} x2={w / 2} y2={-d / 2 + tank} {...line} />
+          <Ellipse cx={0} cy={tank / 2} rx={w * 0.38} ry={(d - tank) * 0.44} {...line} />
+        </>
+      );
+      break;
+    }
+    case 'bathtub': {
+      const m = short * 0.1;
+      symbol = (
+        <>
+          <Rect
+            x={-w / 2 + m}
+            y={-d / 2 + m}
+            width={w - 2 * m}
+            height={d - 2 * m}
+            rx={short * 0.25}
+            {...line}
+          />
+          <Circle cx={-w / 2 + m * 3} cy={0} r={short * 0.05} {...line} />
+        </>
+      );
+      break;
+    }
+    case 'shower':
+      symbol = (
+        <>
+          <Line x1={-w / 2} y1={-d / 2} x2={w / 2} y2={d / 2} {...line} />
+          <Line x1={w / 2} y1={-d / 2} x2={-w / 2} y2={d / 2} {...line} />
+          <Circle cx={0} cy={0} r={short * 0.06} fill={colors.surface} stroke={stroke} />
+        </>
+      );
+      break;
+  }
+
+  // Counters and other built-ins have no symbol, so they're named; the rest only if renamed.
+  const named = fixture.kind === 'counter' || fixture.kind === 'other' || !!fixture.label?.trim();
+  const bounds = pieceBounds(fixture);
+  const text =
+    showLabels && named
+      ? fitLabel(
+          fixtureName(fixture),
+          (bounds.right - bounds.left) * scale,
+          (bounds.bottom - bounds.top) * scale,
+        )
+      : null;
+
+  return (
+    <G>
+      <G
+        transform={`translate(${fixture.xMm * scale} ${fixture.yMm * scale}) rotate(${fixture.rotationDeg})`}>
+        <Rect
+          x={-w / 2}
+          y={-d / 2}
+          width={w}
+          height={d}
+          fill={selected ? colors.primary : colors.textMuted}
+          fillOpacity={selected ? 0.25 : 0.18}
+          stroke={stroke}
+          strokeWidth={selected ? 2.5 : 1}
+        />
+        {symbol}
+      </G>
+      {text ? (
+        <SvgText
+          x={fixture.xMm * scale}
+          y={fixture.yMm * scale + LABEL_SIZE * 0.35}
+          fontSize={LABEL_SIZE}
+          fontWeight={selected ? '600' : '400'}
+          fill={colors.textMuted}
+          textAnchor="middle">
+          {text}
+        </SvgText>
       ) : null}
     </G>
   );
