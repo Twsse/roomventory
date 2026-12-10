@@ -15,12 +15,15 @@ import {
   type Point,
   type RoomSize,
 } from '@/domain/planner';
+import type { UnitSystem } from '@/domain/units';
 import { spacing } from '@/ui';
 
 import { planFrame, PlanDrawing, WALL_PX } from './plan-drawing';
 
 type Props = {
   room: RoomSize;
+  /** For the dimension lines shown while dragging. */
+  units: UnitSystem;
   pieces: LayoutPiece[];
   openings: readonly Opening[];
   fixtures: readonly Fixture[];
@@ -42,9 +45,10 @@ type Props = {
   onMoveFixture: (fixture: Fixture) => void;
 };
 
+/** `moved` turns true once the finger moves, so a plain tap shows no dimension lines. */
 type Drag =
-  | { type: 'piece'; piece: LayoutPiece; position: Point }
-  | { type: 'fixture'; fixture: Fixture; position: Point };
+  | { type: 'piece'; piece: LayoutPiece; position: Point; moved: boolean }
+  | { type: 'fixture'; fixture: Fixture; position: Point; moved: boolean };
 
 const PADDING = spacing.lg;
 
@@ -56,10 +60,12 @@ const WALL_SNAP_PX = 12;
 
 /**
  * Draws the room to scale with a grid; tap a piece or fixture to select it, drag it to move
- * it. Tap a door or window to select it.
+ * it (its distances to the nearest walls show while dragging). Tap a door or window to
+ * select it.
  */
 export function LayoutCanvas({
   room,
+  units,
   pieces,
   openings,
   fixtures,
@@ -126,14 +132,19 @@ export function LayoutCanvas({
       else onSelect(piece?.id ?? null);
       setDrag(
         piece
-          ? { type: 'piece', piece, position: { x: piece.xMm, y: piece.yMm } }
+          ? { type: 'piece', piece, position: { x: piece.xMm, y: piece.yMm }, moved: false }
           : fixture
-            ? { type: 'fixture', fixture, position: { x: fixture.xMm, y: fixture.yMm } }
+            ? {
+                type: 'fixture',
+                fixture,
+                position: { x: fixture.xMm, y: fixture.yMm },
+                moved: false,
+              }
             : null,
       );
     },
     onUpdate: (event) => {
-      if (drag) setDrag({ ...drag, position: dragEnd(drag, event) });
+      if (drag) setDrag({ ...drag, position: dragEnd(drag, event), moved: true });
     },
     onDeactivate: (event) => {
       if (!drag || event.canceled) return;
@@ -181,6 +192,17 @@ export function LayoutCanvas({
           selectedId={selectedId}
           labels
           severities={severities}
+          dimensions={
+            drag?.moved
+              ? {
+                  piece: {
+                    ...(drag.type === 'piece' ? drag.piece : drag.fixture),
+                    ...at(drag.position),
+                  },
+                  units,
+                }
+              : null
+          }
         />
       </View>
     </GestureDetector>

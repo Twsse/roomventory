@@ -504,6 +504,7 @@ export default function LayoutEditorScreen() {
             ]}>
             <LayoutCanvas
               room={size}
+              units={units}
               pieces={pieces}
               openings={openings}
               fixtures={fixtures}

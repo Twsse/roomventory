@@ -70,9 +70,11 @@
 - [x] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
 - [x] "Can overlap" setting: such pieces are drawn underneath and left out of overlap warnings (rugs, chairs under tables)
 - [x] Piece shapes: rectangle, round (tables, plants, lamps) and L-shaped (corner sofas, corner desks)
-- [~] Fixtures: built-in counters, stove, sink, toilet, bathtub along walls, shown in every layout
-- [ ] Dimension lines to the nearest walls while dragging
-- [ ] Floor texture per room
+- [x] Fixtures: built-in counters, stove, sink, toilet, bathtub along walls, shown in every layout
+- [~] Dimension lines to the nearest walls while dragging
+- [ ] Floor texture per room: flat tint plus at most one faint real-size line pattern (plain, wood, tiles, carpet, stone)
+- [ ] Height shading: taller pieces get a stronger fill and a soft shadow (from `height_mm`)
+- [ ] Piece types (seating, table, bed, storage, decor, other), guessed from the name and editable; each type only changes the outline (corners, fill weight, back edge), so every piece is styled
 - [ ] Pinch to zoom and pan on the canvas
 
 ## 8. Reliability, backup/export and tests

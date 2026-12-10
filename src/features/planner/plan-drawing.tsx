@@ -13,6 +13,7 @@ import {
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
+import { nearestWallGaps, type WallGap } from '@/domain/dimensions';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
 import {
@@ -22,10 +23,12 @@ import {
   isLShaped,
   lOutline,
   pieceBounds,
+  type PieceGeometry,
   type Point,
   type RoomSize,
 } from '@/domain/planner';
-import { typography, useAccents, useTheme } from '@/ui';
+import { formatLength, type UnitSystem } from '@/domain/units';
+import { radius, typography, useAccents, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
 
@@ -70,6 +73,8 @@ type Props = {
   labels?: boolean;
   /** Pieces with problems, drawn red (error) or amber (warning). */
   severities?: Map<number, Severity>;
+  /** The piece being dragged: draws its distances to the nearest walls. */
+  dimensions?: { piece: PieceGeometry; units: UnitSystem } | null;
 };
 
 /** A room drawn to scale with its pieces; shared by the editor and layout thumbnails. */
@@ -87,6 +92,7 @@ export function PlanDrawing({
   selectedFixtureId,
   labels,
   severities,
+  dimensions,
 }: Props) {
   const colors = useTheme();
   const { scale, originX, originY, wallMm } = planFrame(room, size, padding, wallPx);
@@ -167,6 +173,11 @@ export function PlanDrawing({
             selected={opening.id === selectedOpeningId}
           />
         ))}
+        {dimensions
+          ? nearestWallGaps(dimensions.piece, room).map((gap) => (
+              <DimensionLine key={gap.wall} gap={gap} scale={scale} units={dimensions.units} />
+            ))
+          : null}
       </G>
     </Svg>
   );
@@ -251,6 +262,68 @@ function OpeningShape({
           />
         </>
       ) : null}
+    </G>
+  );
+}
+
+/** Tick length at each end of a dimension line, and the label's padding, in pixels. */
+const TICK_PX = 6;
+const PILL_PAD_PX = 4;
+
+/**
+ * A measured gap between a wall and the dragged piece: a line with end ticks and its
+ * length on a pill, which moves beside the line when the gap is too short to hold it.
+ */
+function DimensionLine({ gap, scale, units }: { gap: WallGap; scale: number; units: UnitSystem }) {
+  const colors = useTheme();
+  const x1 = gap.from.x * scale;
+  const y1 = gap.from.y * scale;
+  const x2 = gap.to.x * scale;
+  const y2 = gap.to.y * scale;
+  const across = gap.wall === 'left' || gap.wall === 'right';
+  const text = formatLength(gap.gapMm, units);
+  const pillW = text.length * LABEL_SIZE * 0.6 + PILL_PAD_PX * 2;
+  const pillH = LABEL_SIZE + PILL_PAD_PX * 2;
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const fits = length >= (across ? pillW : pillH) + TICK_PX * 2;
+  // Centred on the line, or just beside it (above a level line, right of an upright one).
+  let cx = (x1 + x2) / 2;
+  let cy = (y1 + y2) / 2;
+  if (!fits) {
+    if (across) cy -= pillH / 2 + TICK_PX;
+    else cx += pillW / 2 + TICK_PX;
+  }
+  const tick = (x: number, y: number) =>
+    across ? (
+      <Line x1={x} y1={y - TICK_PX / 2} x2={x} y2={y + TICK_PX / 2} stroke={colors.primary} />
+    ) : (
+      <Line x1={x - TICK_PX / 2} y1={y} x2={x + TICK_PX / 2} y2={y} stroke={colors.primary} />
+    );
+
+  return (
+    <G>
+      <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.primary} strokeWidth={1.5} />
+      {tick(x1, y1)}
+      {tick(x2, y2)}
+      <Rect
+        x={cx - pillW / 2}
+        y={cy - pillH / 2}
+        width={pillW}
+        height={pillH}
+        rx={radius.sm}
+        fill={colors.surface}
+        stroke={colors.primary}
+        strokeWidth={1}
+      />
+      <SvgText
+        x={cx}
+        y={cy + LABEL_SIZE * 0.35}
+        fontSize={LABEL_SIZE}
+        fontWeight="600"
+        fill={colors.primary}
+        textAnchor="middle">
+        {text}
+      </SvgText>
     </G>
   );
 }
