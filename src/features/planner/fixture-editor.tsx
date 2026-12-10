@@ -13,13 +13,19 @@ import {
 import type { Wall } from '@/domain/openings';
 import {
   centreForEdges,
+  centreAtDistances,
+  distancesFrom,
   normalizeRotation,
+  type MeasureFrom,
   pieceBounds,
   type Point,
   type RoomSize,
 } from '@/domain/planner';
 import { formatDimensions, lengthText, readLength, type UnitSystem } from '@/domain/units';
 import { AppText, Button, Card, ChipSelect, IconButton, spacing, TextField } from '@/ui';
+
+import { parseDegrees, turns } from './piece-editor';
+import { PositionFields } from './position-fields';
 
 type Props = {
   fixture: Fixture;
@@ -30,6 +36,9 @@ type Props = {
   /** Adds a copy next to it, e.g. for the next stretch of counter. */
   onDuplicate: () => void;
   onClose: () => void;
+  /** Which walls the position fields measure from; shared by all editors. */
+  measureFrom: MeasureFrom;
+  onMeasureFromChange: (from: MeasureFrom) => void;
 };
 
 const kindOptions = FIXTURE_KINDS.map((kind) => ({
@@ -54,6 +63,8 @@ function at(point: Point): { xMm: number; yMm: number } {
  * `key` that changes with the fixture, so the fields follow drags.
  */
 export function FixtureEditor({
+  measureFrom,
+  onMeasureFromChange,
   fixture,
   room,
   units,
@@ -63,21 +74,22 @@ export function FixtureEditor({
   onClose,
 }: Props) {
   const bounds = pieceBounds(fixture);
-  const left = Math.round(bounds.left);
-  const top = Math.round(bounds.top);
 
   const [label, setLabel] = useState(fixture.label ?? '');
   const [width, setWidth] = useState(lengthText(fixture.widthMm, units));
   const [depth, setDepth] = useState(lengthText(fixture.depthMm, units));
-  const [fromLeft, setFromLeft] = useState(lengthText(left, units));
-  const [fromTop, setFromTop] = useState(lengthText(top, units));
+  const distances = distancesFrom(fixture, room, measureFrom);
+  const [fromX, setFromX] = useState(lengthText(distances.x, units));
+  const [fromY, setFromY] = useState(lengthText(distances.y, units));
+  const [rotation, setRotation] = useState(String(fixture.rotationDeg));
   const [showErrors, setShowErrors] = useState(false);
+  const degrees = parseDegrees(rotation);
 
   const parsed = {
     width: readLength(width, fixture.widthMm, units),
     depth: readLength(depth, fixture.depthMm, units),
-    left: readLength(fromLeft, left, units),
-    top: readLength(fromTop, top, units),
+    left: readLength(fromX, distances.x, units),
+    top: readLength(fromY, distances.y, units),
   };
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && (!p.valid || !p.mm) ? 'Enter a size' : null;
@@ -103,9 +115,17 @@ export function FixtureEditor({
     commit({ ...fixture, rotationDeg: normalizeRotation(fixture.rotationDeg + delta) });
   }
 
+  /** Switches a position field to the other wall, showing the distance from that one. */
+  function changeMeasureFrom(next: MeasureFrom) {
+    onMeasureFromChange(next);
+    const now = distancesFrom(fixture, room, next);
+    if (next.x !== measureFrom.x) setFromX(lengthText(now.x, units));
+    if (next.y !== measureFrom.y) setFromY(lengthText(now.y, units));
+  }
+
   function apply() {
     const { width: w, depth: d, left: l, top: t } = parsed;
-    if (!w.mm || !d.mm || l.mm === null || t.mm === null) {
+    if (!w.mm || !d.mm || l.mm === null || t.mm === null || degrees === null) {
       setShowErrors(true);
       return;
     }
@@ -114,8 +134,9 @@ export function FixtureEditor({
       label: label.trim() || null,
       widthMm: w.mm,
       depthMm: d.mm,
+      rotationDeg: normalizeRotation(degrees),
     };
-    commit({ ...resized, ...at(centreForEdges(resized, l.mm, t.mm)) });
+    commit({ ...resized, ...at(centreAtDistances(resized, room, measureFrom, l.mm, t.mm)) });
   }
 
   return (
@@ -152,12 +173,11 @@ export function FixtureEditor({
         </AppText>
       </View>
       <View style={styles.row}>
-        <View style={styles.grow}>
-          <Button label="↺ 90°" variant="secondary" onPress={() => turn(-90)} />
-        </View>
-        <View style={styles.grow}>
-          <Button label="↻ 90°" variant="secondary" onPress={() => turn(90)} />
-        </View>
+        {turns.map(({ label: turnLabel, delta }) => (
+          <View key={delta} style={styles.grow}>
+            <Button label={turnLabel} variant="secondary" onPress={() => turn(delta)} />
+          </View>
+        ))}
       </View>
       <TextField
         label="Name (optional)"
@@ -183,24 +203,24 @@ export function FixtureEditor({
           keyboardType="numbers-and-punctuation"
         />
       </View>
-      <View style={styles.row}>
-        <TextField
-          containerStyle={styles.grow}
-          label="From left wall"
-          value={fromLeft}
-          onChangeText={setFromLeft}
-          error={positionError(parsed.left)}
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          containerStyle={styles.grow}
-          label="From top wall"
-          value={fromTop}
-          onChangeText={setFromTop}
-          error={positionError(parsed.top)}
-          keyboardType="numbers-and-punctuation"
-        />
-      </View>
+      <PositionFields
+        measureFrom={measureFrom}
+        onChangeMeasureFrom={changeMeasureFrom}
+        x={fromX}
+        y={fromY}
+        onChangeX={setFromX}
+        onChangeY={setFromY}
+        xError={positionError(parsed.left)}
+        yError={positionError(parsed.top)}
+      />
+      <TextField
+        label="Rotation (°)"
+        hint="Clockwise; 0° backs onto the top wall"
+        value={rotation}
+        onChangeText={setRotation}
+        error={showErrors && degrees === null ? 'Enter an angle' : null}
+        keyboardType="numbers-and-punctuation"
+      />
       <View style={styles.actions}>
         <View style={styles.actionGroup}>
           <Button label="Remove" variant="danger" onPress={onDelete} />

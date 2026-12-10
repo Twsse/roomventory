@@ -7,7 +7,10 @@ import {
   clampToRoom,
   isLShaped,
   lExtra,
+  centreAtDistances,
+  distancesFrom,
   normalizeRotation,
+  type MeasureFrom,
   pieceBounds,
   type RoomSize,
 } from '@/domain/planner';
@@ -29,6 +32,7 @@ import {
   ToggleRow,
 } from '@/ui';
 
+import { PositionFields } from './position-fields';
 import { ShapePicker } from './shape-picker';
 
 type Props = {
@@ -40,20 +44,24 @@ type Props = {
   /** Adds a copy of the piece next to it (same furniture, if it's linked). */
   onDuplicate: () => void;
   onClose: () => void;
+  /** Which walls the position fields measure from; shared by all editors. */
+  measureFrom: MeasureFrom;
+  onMeasureFromChange: (from: MeasureFrom) => void;
   /** Opens the furniture a linked piece was placed from. */
   onEditItem: (itemId: number) => void;
   /** Turns a one-off piece into furniture. */
   onSaveToFurniture: () => void;
 };
 
-const turns = [
+/** Quick turns, shared with the fixture editor. */
+export const turns = [
   { label: '↺ 90°', delta: -90 },
   { label: '↺ 15°', delta: -15 },
   { label: '↻ 15°', delta: 15 },
   { label: '↻ 90°', delta: 90 },
 ];
 
-function parseDegrees(text: string): number | null {
+export function parseDegrees(text: string): number | null {
   const value = Number(text.trim().replace(',', '.').replace('°', ''));
   return text.trim() !== '' && Number.isFinite(value) ? value : null;
 }
@@ -63,6 +71,8 @@ function parseDegrees(text: string): number | null {
  * Mount it with a `key` that changes with the piece, so the fields follow drags.
  */
 export function PieceEditor({
+  measureFrom,
+  onMeasureFromChange,
   piece,
   room,
   units,
@@ -75,14 +85,13 @@ export function PieceEditor({
 }: Props) {
   const itemId = piece.itemId;
   const bounds = pieceBounds(piece);
-  const left = Math.round(bounds.left);
-  const top = Math.round(bounds.top);
 
   const [label, setLabel] = useState(piece.label);
   const [width, setWidth] = useState(lengthText(piece.widthMm, units));
   const [depth, setDepth] = useState(lengthText(piece.depthMm, units));
-  const [fromLeft, setFromLeft] = useState(lengthText(left, units));
-  const [fromTop, setFromTop] = useState(lengthText(top, units));
+  const distances = distancesFrom(piece, room, measureFrom);
+  const [fromX, setFromX] = useState(lengthText(distances.x, units));
+  const [fromY, setFromY] = useState(lengthText(distances.y, units));
   const [rotation, setRotation] = useState(String(piece.rotationDeg));
   const [extraWidth, setExtraWidth] = useState(lengthText(piece.extraWidthMm, units));
   const [extraDepth, setExtraDepth] = useState(lengthText(piece.extraDepthMm, units));
@@ -91,8 +100,8 @@ export function PieceEditor({
   const parsed = {
     width: readLength(width, piece.widthMm, units),
     depth: readLength(depth, piece.depthMm, units),
-    left: readLength(fromLeft, left, units),
-    top: readLength(fromTop, top, units),
+    left: readLength(fromX, distances.x, units),
+    top: readLength(fromY, distances.y, units),
     extraWidth: readLength(extraWidth, piece.extraWidthMm, units),
     extraDepth: readLength(extraDepth, piece.extraDepthMm, units),
   };
@@ -118,6 +127,14 @@ export function PieceEditor({
     onChange({ ...piece, rotationDeg: normalizeRotation(piece.rotationDeg + delta) });
   }
 
+  /** Switches a position field to the other wall, showing the distance from that one. */
+  function changeMeasureFrom(next: MeasureFrom) {
+    onMeasureFromChange(next);
+    const now = distancesFrom(piece, room, next);
+    if (next.x !== measureFrom.x) setFromX(lengthText(now.x, units));
+    if (next.y !== measureFrom.y) setFromY(lengthText(now.y, units));
+  }
+
   function apply() {
     const { width: w, depth: d, left: l, top: t, extraWidth: ew, extraDepth: ed } = parsed;
     if (
@@ -141,7 +158,7 @@ export function PieceEditor({
       extraWidthMm: isL ? ew.mm : piece.extraWidthMm,
       extraDepthMm: isL ? ed.mm : piece.extraDepthMm,
     };
-    const centre = clampToRoom(centreForEdges(resized, l.mm, t.mm), room);
+    const centre = clampToRoom(centreAtDistances(resized, room, measureFrom, l.mm, t.mm), room);
     onChange({ ...resized, xMm: centre.x, yMm: centre.y });
   }
 
@@ -250,24 +267,16 @@ export function PieceEditor({
         value={piece.canOverlap}
         onValueChange={(canOverlap) => onChange({ ...piece, canOverlap })}
       />
-      <View style={styles.row}>
-        <TextField
-          containerStyle={styles.grow}
-          label="From left wall"
-          value={fromLeft}
-          onChangeText={setFromLeft}
-          error={positionError(parsed.left)}
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          containerStyle={styles.grow}
-          label="From top wall"
-          value={fromTop}
-          onChangeText={setFromTop}
-          error={positionError(parsed.top)}
-          keyboardType="numbers-and-punctuation"
-        />
-      </View>
+      <PositionFields
+        measureFrom={measureFrom}
+        onChangeMeasureFrom={changeMeasureFrom}
+        x={fromX}
+        y={fromY}
+        onChangeX={setFromX}
+        onChangeY={setFromY}
+        xError={positionError(parsed.left)}
+        yError={positionError(parsed.top)}
+      />
       <TextField
         label="Rotation (°)"
         hint="Clockwise; 0° faces the bottom wall"

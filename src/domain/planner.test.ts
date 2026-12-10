@@ -8,6 +8,9 @@ import {
   normalizeRotation,
   pieceAt,
   pieceBounds,
+  snapFromWalls,
+  centreAtDistances,
+  distancesFrom,
   snapToGrid,
   footprintBox,
   lExtra,
@@ -103,9 +106,48 @@ describe('fitScale', () => {
   });
 });
 
+describe('snapFromWalls', () => {
+  const room = { widthMm: 2500, lengthMm: 2475 };
+  const sink = { xMm: 0, yMm: 0, widthMm: 800, depthMm: 600, rotationDeg: 0 };
+
+  it('counts steps from the nearest walls', () => {
+    // Near the bottom-right: 120 mm from the right wall and 230 mm from the bottom one.
+    const piece = { ...sink, xMm: 2500 - 120 - 400, yMm: 2475 - 230 - 300 };
+    expect(snapFromWalls(piece, 50, room)).toEqual({ x: 2500 - 100 - 400, y: 2475 - 250 - 300 });
+  });
+
+  it('counts from the left and top walls when they are nearer', () => {
+    expect(snapFromWalls({ ...sink, xMm: 420 + 400, yMm: 130 + 300 }, 50, room)).toEqual({
+      x: 400 + 400,
+      y: 150 + 300,
+    });
+  });
+});
+
+describe('distancesFrom / centreAtDistances', () => {
+  const room = { widthMm: 2500, lengthMm: 2000 };
+  const sink = { xMm: 2000, yMm: 1600, widthMm: 800, depthMm: 600, rotationDeg: 0 };
+
+  it('measures from any corner and back', () => {
+    const from = { x: 'right', y: 'bottom' } as const;
+    expect(distancesFrom(sink, room, from)).toEqual({ x: 100, y: 100 });
+    expect(distancesFrom(sink, room, { x: 'left', y: 'top' })).toEqual({ x: 1600, y: 1300 });
+    expect(centreAtDistances(sink, room, from, 150, 0)).toEqual({ x: 1950, y: 1700 });
+  });
+
+  it('uses the turned outline', () => {
+    const turned = { ...sink, rotationDeg: 90 };
+    // Turned, it is 600 wide along x, so its centre sits 300 mm in from the right edge.
+    expect(centreAtDistances(turned, room, { x: 'right', y: 'top' }, 0, 0)).toEqual({
+      x: 2200,
+      y: 400,
+    });
+  });
+});
+
 describe('gridFor', () => {
   it('uses 10 cm or 6 inch steps', () => {
-    expect(gridFor('metric')).toEqual({ stepMm: 100, majorEvery: 10 });
+    expect(gridFor('metric')).toEqual({ stepMm: 100, majorEvery: 10, snapMm: 50 });
     expect(gridFor('imperial').stepMm).toBeCloseTo(152.4);
   });
 });

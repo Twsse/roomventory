@@ -1,4 +1,5 @@
 import { nextAccent, toAccentName, type AccentName } from '@/domain/colors';
+import { toFloorKind, type FloorKind } from '@/domain/floors';
 
 import type { Db } from './migrations';
 
@@ -9,6 +10,7 @@ export type Room = {
   widthMm: number | null;
   lengthMm: number | null;
   color: AccentName;
+  floor: FloorKind;
 };
 
 /** `itemCount` counts both furniture and list entries in the room. */
@@ -21,6 +23,7 @@ type RoomRow = {
   width_mm: number | null;
   length_mm: number | null;
   color: string;
+  floor: string;
 };
 
 function toRoom(row: RoomRow): Room {
@@ -31,6 +34,7 @@ function toRoom(row: RoomRow): Room {
     widthMm: row.width_mm,
     lengthMm: row.length_mm,
     color: toAccentName(row.color),
+    floor: toFloorKind(row.floor),
   };
 }
 
@@ -42,7 +46,7 @@ function cleanName(name: string): string {
 
 export async function listRooms(db: Db): Promise<RoomSummary[]> {
   const rows = await db.getAllAsync<RoomRow & { item_count: number }>(
-    `SELECT r.id, r.name, r.notes, r.width_mm, r.length_mm, r.color,
+    `SELECT r.id, r.name, r.notes, r.width_mm, r.length_mm, r.color, r.floor,
             (SELECT COUNT(*) FROM items i WHERE i.room_id = r.id) +
             (SELECT COUNT(*) FROM list_entries e WHERE e.room_id = r.id) AS item_count
        FROM rooms r
@@ -53,7 +57,7 @@ export async function listRooms(db: Db): Promise<RoomSummary[]> {
 
 export async function getRoom(db: Db, id: number): Promise<Room | null> {
   const row = await db.getFirstAsync<RoomRow>(
-    'SELECT id, name, notes, width_mm, length_mm, color FROM rooms WHERE id = ?',
+    'SELECT id, name, notes, width_mm, length_mm, color, floor FROM rooms WHERE id = ?',
     id,
   );
   return row ? toRoom(row) : null;
@@ -109,6 +113,14 @@ export async function setRoomColor(db: Db, id: number, color: AccentName): Promi
   await db.runAsync(
     "UPDATE rooms SET color = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
     color,
+    id,
+  );
+}
+
+export async function setRoomFloor(db: Db, id: number, floor: FloorKind): Promise<void> {
+  await db.runAsync(
+    "UPDATE rooms SET floor = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+    floor,
     id,
   );
 }

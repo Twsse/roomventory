@@ -4,16 +4,18 @@ import { StyleSheet, View } from 'react-native';
 import { fitsInRoom } from '@/domain/geometry';
 import type { RoomSize } from '@/domain/planner';
 import { lengthHint, readLength, type UnitSystem } from '@/domain/units';
-import { AppText, Button, Card, spacing, TextField, useTheme } from '@/ui';
+import { AppText, Button, CollapsibleCard, spacing, TextField, useTheme } from '@/ui';
 
 type Props = {
+  open: boolean;
+  onToggle: () => void;
   units: UnitSystem;
   room: RoomSize;
   onAdd: (piece: { label: string; widthMm: number; depthMm: number }) => Promise<void>;
 };
 
 /** Adds an ad-hoc piece (not from the Furniture tab) by name and footprint. */
-export function AddPieceForm({ units, room, onAdd }: Props) {
+export function AddPieceForm({ open, onToggle, units, room, onAdd }: Props) {
   const colors = useTheme();
   const [label, setLabel] = useState('');
   const [width, setWidth] = useState('');
@@ -42,8 +44,7 @@ export function AddPieceForm({ units, room, onAdd }: Props) {
   }
 
   return (
-    <Card>
-      <AppText variant="heading">Add a one-off piece</AppText>
+    <CollapsibleCard title="Add a one-off piece" open={open} onToggle={onToggle}>
       <TextField
         label="Name"
         placeholder="e.g. Sofa"
@@ -78,7 +79,7 @@ export function AddPieceForm({ units, room, onAdd }: Props) {
         </AppText>
         <Button label="Add to layout" onPress={add} />
       </View>
-    </Card>
+    </CollapsibleCard>
   );
 }
 

@@ -72,7 +72,7 @@
 - [x] Piece shapes: rectangle, round (tables, plants, lamps) and L-shaped (corner sofas, corner desks)
 - [x] Fixtures: built-in counters, stove, sink, toilet, bathtub along walls, shown in every layout
 - [~] Dimension lines to the nearest walls while dragging
-- [ ] Floor texture per room: flat tint plus at most one faint real-size line pattern (plain, wood, tiles, carpet, stone)
+- [~] Floor texture per room: flat tint plus at most one faint real-size line pattern (plain, wood, tiles, carpet, stone)
 - [ ] Height shading: taller pieces get a stronger fill and a soft shadow (from `height_mm`)
 - [ ] Piece types (seating, table, bed, storage, decor, other), guessed from the name and editable; each type only changes the outline (corners, fill weight, back edge), so every piece is styled
 - [ ] Pinch to zoom and pan on the canvas

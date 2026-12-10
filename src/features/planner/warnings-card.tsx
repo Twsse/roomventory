@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureName } from '@/domain/fixtures';
-import { severity, type PlanWarning } from '@/domain/geometry';
+import { fixtureIdsOf, severity, type PlanWarning } from '@/domain/geometry';
 import { AppText, Card, radius, spacing, useTheme } from '@/ui';
 
 type Props = {
@@ -11,7 +11,10 @@ type Props = {
   pieces: LayoutPiece[];
   /** Set when a piece is selected; tapping a warning then selects the other piece. */
   selectedId: number | null;
+  /** Same for a selected fixture. */
+  selectedFixtureId: number | null;
   onSelect: (id: number) => void;
+  onSelectFixture: (id: number) => void;
 };
 
 function describe(warning: PlanWarning, name: (id: number) => string) {
@@ -22,6 +25,8 @@ function describe(warning: PlanWarning, name: (id: number) => string) {
       return `${name(warning.pieceIds[0])} sticks out of the room`;
     case 'hits-fixture':
       return `${name(warning.pieceIds[0])} overlaps ${fixtureName(warning.fixture)} (built-in)`;
+    case 'fixtures-overlap':
+      return `${fixtureName(warning.fixtures[0])} overlaps ${fixtureName(warning.fixtures[1])} (built-ins)`;
     case 'blocks-opening':
       return warning.opening.kind === 'door'
         ? `${name(warning.pieceIds[0])} is in the way of the door on the ${warning.opening.wall} wall`
@@ -29,8 +34,19 @@ function describe(warning: PlanWarning, name: (id: number) => string) {
   }
 }
 
-/** Lists overlapping pieces, pieces outside the room and pieces blocking openings; tap one to select the piece. */
-export function WarningsCard({ warnings, pieces, selectedId, onSelect }: Props) {
+/**
+ * Lists overlapping pieces and fixtures, pieces outside the room and pieces blocking
+ * openings; tap one to select the piece or fixture it's about (the other one, if one of
+ * them is already selected).
+ */
+export function WarningsCard({
+  warnings,
+  pieces,
+  selectedId,
+  selectedFixtureId,
+  onSelect,
+  onSelectFixture,
+}: Props) {
   const colors = useTheme();
   const name = (id: number) => pieces.find((piece) => piece.id === id)?.label ?? 'A piece';
 
@@ -44,14 +60,22 @@ export function WarningsCard({ warnings, pieces, selectedId, onSelect }: Props) 
       ) : (
         warnings.map((warning, index) => {
           const error = severity(warning) === 'error';
-          const target = warning.pieceIds.find((id) => id !== selectedId) ?? warning.pieceIds[0];
+          const pieceId = warning.pieceIds.find((id) => id !== selectedId);
+          const fixtureIds = fixtureIdsOf(warning);
+          const fixtureId = fixtureIds.find((id) => id !== selectedFixtureId);
+          const select = () => {
+            if (pieceId !== undefined) onSelect(pieceId);
+            else if (fixtureId !== undefined) onSelectFixture(fixtureId);
+            else if (warning.kind === 'fixtures-overlap') onSelectFixture(fixtureIds[0]);
+            else onSelect(warning.pieceIds[0]);
+          };
           const text = describe(warning, name);
           return (
             <Pressable
               key={index}
               accessibilityRole="button"
               accessibilityLabel={`${error ? 'Problem' : 'Warning'}: ${text}`}
-              onPress={() => onSelect(target)}
+              onPress={select}
               style={({ pressed }) => [
                 styles.row,
                 pressed && { backgroundColor: colors.surfaceMuted },

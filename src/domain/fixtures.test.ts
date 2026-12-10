@@ -9,7 +9,7 @@ import {
   toFixtureKind,
   type Fixture,
 } from './fixtures';
-import { layoutWarnings } from './geometry';
+import { layoutWarnings, severityByFixture } from './geometry';
 
 const room = { widthMm: 4000, lengthMm: 3000 };
 
@@ -84,16 +84,31 @@ describe('fixtures', () => {
     });
   });
 
-  it('flags furniture on a fixture, but not overlapping fixtures or overlap-able pieces', () => {
+  it('flags overlapping fixtures, but not ones that only touch', () => {
+    const counter = fixture({ id: 10, xMm: 600, yMm: 300 });
+    const sink = fixture({ id: 11, kind: 'sink', widthMm: 800, xMm: 1600, yMm: 300 });
+    expect(layoutWarnings([], room, [], [counter, sink])).toEqual([]);
+    const moved = { ...sink, xMm: 1500 };
+    const warnings = layoutWarnings([], room, [], [counter, moved]);
+    expect(warnings).toEqual([
+      { kind: 'fixtures-overlap', pieceIds: [], fixtures: [counter, moved] },
+    ]);
+    expect(severityByFixture(warnings)).toEqual(
+      new Map([
+        [10, 'error'],
+        [11, 'error'],
+      ]),
+    );
+  });
+
+  it('flags furniture on a fixture, but not overlap-able pieces', () => {
     const counter = fixture({ id: 10, yMm: 300 });
-    const sink = fixture({ id: 11, kind: 'sink', widthMm: 800, yMm: 300 });
+    const sink = fixture({ id: 11, kind: 'sink', widthMm: 800, xMm: 3000, yMm: 300 });
     const table = { id: 1, xMm: 2000, yMm: 700, widthMm: 800, depthMm: 800, rotationDeg: 0 };
     const rug = { ...table, id: 2, canOverlap: true };
     const warnings = layoutWarnings([table, rug], room, [], [counter, sink]);
-    expect(warnings).toEqual([
-      { kind: 'hits-fixture', pieceIds: [1], fixture: counter },
-      { kind: 'hits-fixture', pieceIds: [1], fixture: sink },
-    ]);
+    expect(warnings).toEqual([{ kind: 'hits-fixture', pieceIds: [1], fixture: counter }]);
+    expect(severityByFixture(warnings)).toEqual(new Map([[10, 'error']]));
     expect(layoutWarnings([{ ...table, yMm: 1500 }], room, [], [counter])).toEqual([]);
   });
 });

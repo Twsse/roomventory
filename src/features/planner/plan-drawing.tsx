@@ -14,6 +14,7 @@ import {
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
 import { nearestWallGaps, type WallGap } from '@/domain/dimensions';
+import { floorPattern, type FloorKind } from '@/domain/floors';
 import type { Severity } from '@/domain/geometry';
 import { doorSwing, openingFrame, type Opening } from '@/domain/openings';
 import {
@@ -28,9 +29,12 @@ import {
   type RoomSize,
 } from '@/domain/planner';
 import { formatLength, type UnitSystem } from '@/domain/units';
-import { radius, typography, useAccents, useTheme } from '@/ui';
+import { radius, typography, useAccents, useFloors, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
+
+/** Floor planks or tiles closer together than this on screen are left out (tint only). */
+const MIN_PATTERN_PX = 8;
 
 /** Wall thickness on screen. Walls keep this width at any zoom, so small rooms don't get huge walls. */
 export const WALL_PX = { editor: 8, thumbnail: 3 } as const;
@@ -56,6 +60,8 @@ export function planFrame(
 
 type Props = {
   room: RoomSize;
+  /** The room's floor finish; plain when unset. */
+  floor?: FloorKind;
   pieces: LayoutPiece[];
   /** Doors and windows in the walls. */
   openings?: readonly Opening[];
@@ -73,6 +79,8 @@ type Props = {
   labels?: boolean;
   /** Pieces with problems, drawn red (error) or amber (warning). */
   severities?: Map<number, Severity>;
+  /** Fixtures with problems, drawn red. */
+  fixtureSeverities?: Map<number, Severity>;
   /** The piece being dragged: draws its distances to the nearest walls. */
   dimensions?: { piece: PieceGeometry; units: UnitSystem } | null;
 };
@@ -80,6 +88,7 @@ type Props = {
 /** A room drawn to scale with its pieces; shared by the editor and layout thumbnails. */
 export function PlanDrawing({
   room,
+  floor = 'plain',
   pieces,
   openings = [],
   fixtures = [],
@@ -92,16 +101,21 @@ export function PlanDrawing({
   selectedFixtureId,
   labels,
   severities,
+  fixtureSeverities,
   dimensions,
 }: Props) {
   const colors = useTheme();
+  const floorColor = useFloors()[floor];
   const { scale, originX, originY, wallMm } = planFrame(room, size, padding, wallPx);
   if (scale <= 0) return null;
 
   const px = (mm: number) => mm * scale;
+  const pattern = floorPattern(floor, room);
+  const patternShown = pattern.lines.length > 0 && px(pattern.spacingMm) >= MIN_PATTERN_PX;
   const gridLines = [];
   if (grid) {
-    const minorVisible = px(grid.stepMm) >= 6;
+    // Planks or tiles already divide the floor, so only the major lines stay on top.
+    const minorVisible = px(grid.stepMm) >= 6 && !patternShown;
     for (const [axis, extent, across] of [
       ['x', room.widthMm, room.lengthMm],
       ['y', room.lengthMm, room.widthMm],
@@ -129,7 +143,16 @@ export function PlanDrawing({
   return (
     <Svg width={size.width} height={size.height}>
       <G transform={`translate(${originX} ${originY})`}>
-        <Rect width={px(room.widthMm)} height={px(room.lengthMm)} fill={colors.surface} />
+        <Rect width={px(room.widthMm)} height={px(room.lengthMm)} fill={floorColor.fill} />
+        {patternShown ? (
+          <Path
+            d={pattern.lines
+              .map(([a, b]) => `M${px(a.x)},${px(a.y)} L${px(b.x)},${px(b.y)}`)
+              .join(' ')}
+            stroke={floorColor.line}
+            strokeWidth={1}
+          />
+        ) : null}
         {gridLines}
         {openings.map((opening) => (
           <OpeningShape
@@ -149,6 +172,7 @@ export function PlanDrawing({
             scale={scale}
             selected={fixture.id === selectedFixtureId}
             label={labels ?? false}
+            severity={fixtureSeverities?.get(fixture.id)}
           />
         ))}
         {drawOrder(pieces).map((piece) => (
@@ -344,14 +368,19 @@ function FixtureShape({
   scale,
   selected,
   label: showLabels,
+  severity,
 }: {
   fixture: Fixture;
   scale: number;
   selected: boolean;
   label: boolean;
+  severity?: Severity;
 }) {
   const colors = useTheme();
-  const stroke = selected ? colors.primary : colors.textMuted;
+  // Problems override the selection colour, so they read the same as on pieces.
+  const flagged =
+    severity === 'error' ? colors.danger : severity === 'warning' ? colors.warning : null;
+  const stroke = flagged ?? (selected ? colors.primary : colors.textMuted);
   const w = fixture.widthMm * scale;
   const d = fixture.depthMm * scale;
   const short = Math.min(w, d);
@@ -463,8 +492,8 @@ function FixtureShape({
           y={-d / 2}
           width={w}
           height={d}
-          fill={selected ? colors.primary : colors.textMuted}
-          fillOpacity={selected ? 0.25 : 0.18}
+          fill={flagged ?? (selected ? colors.primary : colors.textMuted)}
+          fillOpacity={selected || flagged ? 0.25 : 0.18}
           stroke={stroke}
           strokeWidth={selected ? 2.5 : 1}
         />

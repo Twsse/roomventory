@@ -17,6 +17,7 @@ import {
   listRooms,
   renameRoom,
   setRoomColor,
+  setRoomFloor,
 } from './rooms-repository';
 import { createTestDb } from './testing/test-db';
 
@@ -53,6 +54,16 @@ describe('rooms repository', () => {
     const item = await createItem(db, { ...blankItem, roomId: hall });
     expect((await getItem(db, item))?.roomColor).toBe('teal');
     expect((await createRoom(db, 'Bath').then((id) => getRoom(db, id)))?.color).toBe('terracotta');
+    db.close();
+  });
+
+  it('starts rooms on a plain floor and saves a chosen one', async () => {
+    const db = await setup();
+    const hall = await createRoom(db, 'Hall');
+    expect((await getRoom(db, hall))?.floor).toBe('plain');
+    await setRoomFloor(db, hall, 'wood');
+    expect((await getRoom(db, hall))?.floor).toBe('wood');
+    expect((await listRooms(db))[0].floor).toBe('wood');
     db.close();
   });
 

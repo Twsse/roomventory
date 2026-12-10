@@ -5,9 +5,11 @@ import type { Item } from '@/db/items-repository';
 import { fitsInRoom } from '@/domain/geometry';
 import { footprintBox, type RoomSize } from '@/domain/planner';
 import { formatDimensions, type UnitSystem } from '@/domain/units';
-import { ActionChip, AppText, Button, Card, spacing } from '@/ui';
+import { ActionChip, AppText, Button, CollapsibleCard, spacing } from '@/ui';
 
 type Props = {
+  open: boolean;
+  onToggle: () => void;
   roomName: string;
   /** Furniture in this layout's room. */
   roomItems: Item[];
@@ -31,6 +33,8 @@ function hasFootprint(item: Item): item is Item & { widthMm: number; depthMm: nu
  * the layout are listed last and marked, but can be placed again (e.g. a second chair).
  */
 export function PlacementTray({
+  open,
+  onToggle,
   roomName,
   roomItems,
   otherItems,
@@ -87,8 +91,11 @@ export function PlacementTray({
   );
 
   return (
-    <Card>
-      <AppText variant="heading">Add furniture</AppText>
+    <CollapsibleCard
+      title="Add furniture"
+      summary={roomItems.length > 0 ? `${roomItems.length} in ${roomName}` : undefined}
+      open={open}
+      onToggle={onToggle}>
       {roomItems.length > 0 ? (
         <>
           <AppText variant="caption" muted>
@@ -114,7 +121,7 @@ export function PlacementTray({
           {showOther ? chips(otherItems) : null}
         </>
       ) : null}
-    </Card>
+    </CollapsibleCard>
   );
 }
 

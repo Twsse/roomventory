@@ -104,6 +104,7 @@ export default function PlannerScreen() {
                     room={size}
                     openings={openings}
                     fixtures={fitFixturesToRoom(fixtures, size)}
+                    floor={room.floor}
                     tint={accents[room.color]}
                     onPress={() => openLayout(layout.id)}
                   />

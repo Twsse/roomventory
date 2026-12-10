@@ -145,6 +145,7 @@ export type PlanWarning =
   | { kind: 'overlap'; pieceIds: [number, number] }
   | { kind: 'outside'; pieceIds: [number] }
   | { kind: 'hits-fixture'; pieceIds: [number]; fixture: Fixture }
+  | { kind: 'fixtures-overlap'; pieceIds: []; fixtures: [Fixture, Fixture] }
   | { kind: 'blocks-opening'; pieceIds: [number]; opening: Opening };
 
 /** Errors are drawn red; warnings (amber) are pieces in the way of a door or window. */
@@ -154,11 +155,19 @@ export function severity(warning: PlanWarning): Severity {
   return warning.kind === 'blocks-opening' ? 'warning' : 'error';
 }
 
+/** The fixtures a warning is about (pieces are in `pieceIds`). */
+export function fixtureIdsOf(warning: PlanWarning): number[] {
+  if (warning.kind === 'hits-fixture') return [warning.fixture.id];
+  if (warning.kind === 'fixtures-overlap') return warning.fixtures.map((f) => f.id);
+  return [];
+}
+
 /**
- * Everything wrong with a layout: pieces outside the room, overlapping pieces and pieces
- * standing on a fixture (errors), then pieces in a door's swing or right in front of a door
- * or window (warnings). Pieces marked `canOverlap` (rugs, chairs under a table) never count
- * as overlapping. Fixtures may overlap each other (a sink set into a counter).
+ * Everything wrong with a layout: pieces outside the room, overlapping pieces, pieces
+ * standing on a fixture and overlapping fixtures (errors), then pieces in a door's swing or
+ * right in front of a door or window (warnings). Pieces marked `canOverlap` (rugs, chairs
+ * under a table) never count as overlapping. Fixtures are separate units, like kitchen
+ * modules: a sink goes beside a counter, not on it.
  */
 export function layoutWarnings<T extends PieceGeometry & { id: number; canOverlap?: boolean }>(
   pieces: readonly T[],
@@ -169,6 +178,15 @@ export function layoutWarnings<T extends PieceGeometry & { id: number; canOverla
   const errors: PlanWarning[] = [];
   const warnings: PlanWarning[] = [];
   const zones = openings.map((opening) => ({ opening, zones: keepClearZones(opening, room) }));
+  const fixtureParts = fixtures.map((fixture) => ({ fixture, parts: pieceParts(fixture) }));
+  for (let i = 0; i < fixtureParts.length; i++) {
+    for (let j = i + 1; j < fixtureParts.length; j++) {
+      const [a, b] = [fixtureParts[i], fixtureParts[j]];
+      if (partsOverlap(a.parts, b.parts)) {
+        errors.push({ kind: 'fixtures-overlap', pieceIds: [], fixtures: [a.fixture, b.fixture] });
+      }
+    }
+  }
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i];
     if (outsideRoom(a, room)) errors.push({ kind: 'outside', pieceIds: [a.id] });
@@ -177,8 +195,8 @@ export function layoutWarnings<T extends PieceGeometry & { id: number; canOverla
       if (!b.canOverlap && overlaps(a, b)) errors.push({ kind: 'overlap', pieceIds: [a.id, b.id] });
     }
     const parts = pieceParts(a);
-    for (const fixture of a.canOverlap ? [] : fixtures) {
-      if (partsOverlap(parts, pieceParts(fixture))) {
+    for (const { fixture, parts: fixtureOutline } of a.canOverlap ? [] : fixtureParts) {
+      if (partsOverlap(parts, fixtureOutline)) {
         errors.push({ kind: 'hits-fixture', pieceIds: [a.id], fixture });
       }
     }
@@ -193,10 +211,22 @@ export function layoutWarnings<T extends PieceGeometry & { id: number; canOverla
 
 /** The worst severity per piece id, for colouring pieces on the canvas. */
 export function severityByPiece(warnings: readonly PlanWarning[]): Map<number, Severity> {
+  return worstSeverity(warnings, (warning) => warning.pieceIds);
+}
+
+/** The worst severity per fixture id, for colouring fixtures on the canvas. */
+export function severityByFixture(warnings: readonly PlanWarning[]): Map<number, Severity> {
+  return worstSeverity(warnings, fixtureIdsOf);
+}
+
+function worstSeverity(
+  warnings: readonly PlanWarning[],
+  ids: (warning: PlanWarning) => readonly number[],
+): Map<number, Severity> {
   const result = new Map<number, Severity>();
   for (const warning of warnings) {
     const level = severity(warning);
-    for (const id of warning.pieceIds) {
+    for (const id of ids(warning)) {
       if (result.get(id) !== 'error') result.set(id, level);
     }
   }

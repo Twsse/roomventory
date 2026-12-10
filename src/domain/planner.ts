@@ -200,6 +200,64 @@ export function snapToGrid(piece: PieceGeometry, stepMm: number): Point {
   );
 }
 
+/**
+ * Snaps the piece in `stepMm` steps counted from the walls nearest to it: its gap to the
+ * left or right wall (whichever is closer) and to the top or bottom wall become whole
+ * steps. So a piece in any corner moves in even steps away from its own walls, whatever
+ * the room's size.
+ */
+export function snapFromWalls(piece: PieceGeometry, stepMm: number, room: RoomSize): Point {
+  const b = pieceBounds(piece);
+  const w = b.right - b.left;
+  const h = b.bottom - b.top;
+  const steps = (mm: number) => Math.round(mm / stepMm) * stepMm;
+  const left =
+    b.left <= room.widthMm - b.right
+      ? steps(b.left)
+      : room.widthMm - steps(room.widthMm - b.right) - w;
+  const top =
+    b.top <= room.lengthMm - b.bottom
+      ? steps(b.top)
+      : room.lengthMm - steps(room.lengthMm - b.bottom) - h;
+  return centreForEdges(piece, left, top);
+}
+
+/** Which walls a piece's position is measured from in the editors. */
+export type MeasureFrom = { x: 'left' | 'right'; y: 'top' | 'bottom' };
+
+export const DEFAULT_MEASURE_FROM: MeasureFrom = { x: 'left', y: 'top' };
+
+/** The piece's distance from the chosen side wall and end wall, in whole millimetres. */
+export function distancesFrom(
+  piece: PieceGeometry,
+  room: RoomSize,
+  from: MeasureFrom,
+): { x: number; y: number } {
+  const b = pieceBounds(piece);
+  return {
+    x: Math.round(from.x === 'left' ? b.left : room.widthMm - b.right),
+    y: Math.round(from.y === 'top' ? b.top : room.lengthMm - b.bottom),
+  };
+}
+
+/** The centre that puts the piece `x` and `y` millimetres from the chosen walls. */
+export function centreAtDistances(
+  piece: PieceGeometry,
+  room: RoomSize,
+  from: MeasureFrom,
+  x: number,
+  y: number,
+): Point {
+  const b = pieceBounds(piece);
+  const w = b.right - b.left;
+  const h = b.bottom - b.top;
+  return centreForEdges(
+    piece,
+    from.x === 'left' ? x : room.widthMm - x - w,
+    from.y === 'top' ? y : room.lengthMm - y - h,
+  );
+}
+
 /** Keeps a piece's centre inside the room, so it can't be dragged out of sight. */
 export function clampToRoom(point: Point, room: RoomSize): Point {
   return {
@@ -254,9 +312,16 @@ export function fitScale(
   return Math.max(scale, 0);
 }
 
-/** Grid spacing: 10 cm with a bold line every metre, or 6″ with a bold line every foot. */
-export function gridFor(units: UnitSystem): { stepMm: number; majorEvery: number } {
+/**
+ * Grid spacing: 10 cm with a bold line every metre, or 6″ with a bold line every foot.
+ * Pieces snap in finer steps than the lines: 5 cm, or 2″.
+ */
+export function gridFor(units: UnitSystem): {
+  stepMm: number;
+  majorEvery: number;
+  snapMm: number;
+} {
   return units === 'metric'
-    ? { stepMm: 100, majorEvery: 10 }
-    : { stepMm: MM_PER_INCH * 6, majorEvery: 2 };
+    ? { stepMm: 100, majorEvery: 10, snapMm: 50 }
+    : { stepMm: MM_PER_INCH * 6, majorEvery: 2, snapMm: MM_PER_INCH * 2 };
 }

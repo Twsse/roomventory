@@ -4,17 +4,18 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, keepInRoom, snapToWalls, type Fixture } from '@/domain/fixtures';
-import { layoutWarnings, openingAt, severityByPiece } from '@/domain/geometry';
+import { layoutWarnings, openingAt, severityByFixture, severityByPiece } from '@/domain/geometry';
 import type { Opening } from '@/domain/openings';
 import {
   clampToRoom,
   drawOrder,
   pieceAt,
-  snapToGrid,
+  snapFromWalls,
   type PieceGeometry,
   type Point,
   type RoomSize,
 } from '@/domain/planner';
+import type { FloorKind } from '@/domain/floors';
 import type { UnitSystem } from '@/domain/units';
 import { spacing } from '@/ui';
 
@@ -22,6 +23,7 @@ import { planFrame, PlanDrawing, WALL_PX } from './plan-drawing';
 
 type Props = {
   room: RoomSize;
+  floor: FloorKind;
   /** For the dimension lines shown while dragging. */
   units: UnitSystem;
   pieces: LayoutPiece[];
@@ -30,8 +32,8 @@ type Props = {
   selectedId: number | null;
   selectedOpeningId: number | null;
   selectedFixtureId: number | null;
-  /** Grid spacing; also the snap step when `snap` is on. */
-  grid: { stepMm: number; majorEvery: number };
+  /** Grid lines, and the snap step used when `snap` is on. */
+  grid: { stepMm: number; majorEvery: number; snapMm: number };
   snap: boolean;
   /** Called with the tapped piece's id, or null when nothing was tapped. */
   onSelect: (id: number | null) => void;
@@ -65,6 +67,7 @@ const WALL_SNAP_PX = 12;
  */
 export function LayoutCanvas({
   room,
+  floor,
   units,
   pieces,
   openings,
@@ -98,13 +101,16 @@ export function LayoutCanvas({
   /** Where a drag that has moved by `translation` pixels puts the piece. */
   function dragTo(piece: LayoutPiece, translation: Translation) {
     const next = moved(piece, translation);
-    return clampToRoom(snap ? snapToGrid(next, grid.stepMm) : { x: next.xMm, y: next.yMm }, room);
+    return clampToRoom(
+      snap ? snapFromWalls(next, grid.snapMm, room) : { x: next.xMm, y: next.yMm },
+      room,
+    );
   }
 
   /** Same for a fixture, which stays wholly inside the room and snaps flush to nearby walls. */
   function dragFixtureTo(fixture: Fixture, translation: Translation) {
     let next = moved(fixture, translation);
-    if (snap) next = { ...next, ...at(snapToGrid(next, grid.stepMm)) };
+    if (snap) next = { ...next, ...at(snapFromWalls(next, grid.snapMm, room)) };
     next = { ...next, ...at(keepInRoom(next, room)) };
     return snapToWalls(next, room, WALL_SNAP_PX / scale);
   }
@@ -168,7 +174,9 @@ export function LayoutCanvas({
     drag?.type === 'fixture'
       ? fixtures.map((f) => (f.id === drag.fixture.id ? { ...f, ...at(drag.position) } : f))
       : fixtures;
-  const severities = severityByPiece(layoutWarnings(shown, room, openings, shownFixtures));
+  const warnings = layoutWarnings(shown, room, openings, shownFixtures);
+  const severities = severityByPiece(warnings);
+  const fixtureSeverities = severityByFixture(warnings);
 
   function onLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
@@ -180,6 +188,7 @@ export function LayoutCanvas({
       <View style={styles.root} onLayout={onLayout} accessibilityLabel="Room plan">
         <PlanDrawing
           room={room}
+          floor={floor}
           pieces={shown}
           openings={openings}
           fixtures={shownFixtures}
@@ -192,6 +201,7 @@ export function LayoutCanvas({
           selectedId={selectedId}
           labels
           severities={severities}
+          fixtureSeverities={fixtureSeverities}
           dimensions={
             drag?.moved
               ? {

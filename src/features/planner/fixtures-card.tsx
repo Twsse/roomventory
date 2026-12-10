@@ -8,9 +8,11 @@ import {
   type FixtureKind,
 } from '@/domain/fixtures';
 import { formatDimensions, type UnitSystem } from '@/domain/units';
-import { ActionChip, AppText, Card, ListRow, spacing } from '@/ui';
+import { ActionChip, AppText, CollapsibleCard, ListRow, spacing } from '@/ui';
 
 type Props = {
+  open: boolean;
+  onToggle: () => void;
   fixtures: readonly Fixture[];
   units: UnitSystem;
   onSelect: (id: number) => void;
@@ -18,10 +20,13 @@ type Props = {
 };
 
 /** The room's built-in fixtures; tap one (here or on the plan) to edit it, or add one. */
-export function FixturesCard({ fixtures, units, onSelect, onAdd }: Props) {
+export function FixturesCard({ open, onToggle, fixtures, units, onSelect, onAdd }: Props) {
   return (
-    <Card>
-      <AppText variant="heading">Fixtures</AppText>
+    <CollapsibleCard
+      title="Fixtures"
+      summary={fixtures.length === 0 ? 'None yet' : String(fixtures.length)}
+      open={open}
+      onToggle={onToggle}>
       <AppText variant="caption" muted>
         {fixtures.length === 0
           ? 'Built-in counters, sinks, toilets and the like. They’re part of the room, so every layout of it shows them, and furniture on top of one is flagged.'
@@ -46,7 +51,7 @@ export function FixturesCard({ fixtures, units, onSelect, onAdd }: Props) {
           />
         ))}
       </View>
-    </Card>
+    </CollapsibleCard>
   );
 }
 

@@ -3,6 +3,7 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 import type { AccentName } from '@/domain/colors';
+import type { FloorKind } from '@/domain/floors';
 
 export { accentLabel, accentNames, type AccentName } from '@/domain/colors';
 
@@ -80,6 +81,29 @@ export const accents = {
     walnut: { base: '#C29E7D', soft: '#32291F' },
   },
 } as const satisfies Record<'light' | 'dark', Record<AccentName, AccentColor>>;
+
+/**
+ * Floor finishes in the room planner: a flat tint, and the colour of its plank or tile
+ * lines. Kept close to the surface colour so furniture and the grid stay in front.
+ */
+export type FloorColor = { fill: string; line: string };
+
+export const floors = {
+  light: {
+    plain: { fill: '#FFFDFA', line: '#FFFDFA' },
+    wood: { fill: '#F6EDE0', line: '#DCC9AE' },
+    tiles: { fill: '#F4F2EE', line: '#D6D0C6' },
+    carpet: { fill: '#F0EAE3', line: '#F0EAE3' },
+    stone: { fill: '#ECEEEE', line: '#ECEEEE' },
+  },
+  dark: {
+    plain: { fill: '#201D1A', line: '#201D1A' },
+    wood: { fill: '#29231C', line: '#3F3528' },
+    tiles: { fill: '#232220', line: '#38352F' },
+    carpet: { fill: '#272220', line: '#272220' },
+    stone: { fill: '#1E2122', line: '#1E2122' },
+  },
+} as const satisfies Record<'light' | 'dark', Record<FloorKind, FloorColor>>;
 
 export const spacing = {
   xs: 4,

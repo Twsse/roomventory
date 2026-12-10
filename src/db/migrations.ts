@@ -185,6 +185,11 @@ export const migrations: readonly string[] = [
   );
   CREATE INDEX room_fixtures_room_id ON room_fixtures(room_id);
   `,
+  // 11: a floor finish per room, drawn under its layouts
+  `
+  ALTER TABLE rooms ADD COLUMN floor TEXT NOT NULL DEFAULT 'plain'
+    CHECK (floor IN ('plain', 'wood', 'tiles', 'carpet', 'stone'));
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

@@ -21,7 +21,7 @@ import {
 } from '@/db/layouts-repository';
 import { addFixture, deleteFixture, listFixtures, updateFixture } from '@/db/fixtures-repository';
 import { addOpening, deleteOpening, listOpenings, updateOpening } from '@/db/openings-repository';
-import { getRoom } from '@/db/rooms-repository';
+import { getRoom, setRoomFloor } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import type { AccentName } from '@/domain/colors';
 import {
@@ -32,7 +32,8 @@ import {
   type Fixture,
   type FixtureKind,
 } from '@/domain/fixtures';
-import { layoutWarnings } from '@/domain/geometry';
+import { FLOOR_LABELS, type FloorKind } from '@/domain/floors';
+import { fixtureIdsOf, layoutWarnings } from '@/domain/geometry';
 import {
   centredOffset,
   DEFAULT_DOOR_WIDTH_MM,
@@ -42,15 +43,18 @@ import {
 } from '@/domain/openings';
 import {
   clampToRoom,
+  DEFAULT_MEASURE_FROM,
   gridFor,
-  snapToGrid,
+  snapFromWalls,
   type FootprintShape,
+  type MeasureFrom,
   type RoomSize,
 } from '@/domain/planner';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
 import { FixtureEditor } from '@/features/planner/fixture-editor';
 import { FixturesCard } from '@/features/planner/fixtures-card';
+import { FloorPicker } from '@/features/planner/floor-picker';
 import { LayoutCanvas } from '@/features/planner/layout-canvas';
 import { OpeningEditor } from '@/features/planner/opening-editor';
 import { OpeningsCard } from '@/features/planner/openings-card';
@@ -61,7 +65,7 @@ import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
   Button,
-  Card,
+  CollapsibleCard,
   ColorDot,
   confirmDestructive,
   enterFade,
@@ -77,10 +81,13 @@ import {
   useTheme,
 } from '@/ui';
 
+type PanelSection = 'furniture' | 'one-off' | 'openings' | 'fixtures' | 'floor' | 'layout';
+
 type Loaded = {
   layout: Layout | null;
   roomName: string;
   roomColor: AccentName | null;
+  floor: FloorKind;
   size: RoomSize | null;
 };
 
@@ -102,6 +109,9 @@ export default function LayoutEditorScreen() {
   const [selectedOpeningId, setSelectedOpeningId] = useState<number | null>(null);
   const [selectedFixtureId, setSelectedFixtureId] = useState<number | null>(null);
   const [snap, setSnap] = useState<'on' | 'off'>('on');
+  const [measureFrom, setMeasureFrom] = useState<MeasureFrom>(DEFAULT_MEASURE_FROM);
+  // One side-panel section is open at a time, so the panel stays short.
+  const [openSection, setOpenSection] = useState<PanelSection | null>('furniture');
   // Everything reloads on focus, so furniture edited elsewhere (names, sizes) shows on return.
   const { data: items, reload: reloadItems } = useFocusQuery(
     useCallback(() => listItems(db), [db]),
@@ -125,7 +135,13 @@ export default function LayoutEditorScreen() {
           room?.widthMm && room.lengthMm
             ? { widthMm: room.widthMm, lengthMm: room.lengthMm }
             : null;
-        setData({ layout, roomName: room?.name ?? '', roomColor: room?.color ?? null, size });
+        setData({
+          layout,
+          roomName: room?.name ?? '',
+          roomColor: room?.color ?? null,
+          floor: room?.floor ?? 'plain',
+          size,
+        });
         setPieces(loadedPieces);
         setOpenings(loadedOpenings);
         setFixtures(size ? fitFixturesToRoom(loadedFixtures, size) : loadedFixtures);
@@ -171,13 +187,17 @@ export default function LayoutEditorScreen() {
   const warnings = layoutWarnings(pieces, size, openings, fixtures);
   const selectedWarnings = selected
     ? warnings.filter((warning) => warning.pieceIds.some((id) => id === selected.id))
-    : warnings;
+    : selectedFixture
+      ? warnings.filter((warning) => fixtureIdsOf(warning).includes(selectedFixture.id))
+      : warnings;
   const warningsCard = (
     <WarningsCard
       warnings={selectedWarnings}
       pieces={pieces}
       selectedId={selectedId}
+      selectedFixtureId={selectedFixtureId}
       onSelect={selectPiece}
+      onSelectFixture={selectFixture}
     />
   );
 
@@ -314,7 +334,7 @@ export default function LayoutEditorScreen() {
   /** Saves a new piece at `piece`'s position (snapped if snapping is on) and selects it. */
   async function insert(piece: PieceInput) {
     const centre = clampToRoom(
-      snap === 'on' ? snapToGrid(piece, grid.stepMm) : { x: piece.xMm, y: piece.yMm },
+      snap === 'on' ? snapFromWalls(piece, grid.snapMm, size!) : { x: piece.xMm, y: piece.yMm },
       size!,
     );
     const placed = {
@@ -373,6 +393,19 @@ export default function LayoutEditorScreen() {
     await reloadItems();
   }
 
+  /** Props for a collapsible side-panel section; opening one closes the others. */
+  function section(name: PanelSection) {
+    return {
+      open: openSection === name,
+      onToggle: () => setOpenSection((current) => (current === name ? null : name)),
+    };
+  }
+
+  async function changeFloor(floor: FloorKind) {
+    setData((current) => current && { ...current, floor });
+    await setRoomFloor(db, layout!.roomId, floor);
+  }
+
   async function rename(name: string) {
     await renameLayout(db, layout!.id, name);
     setData((current) => current && { ...current, layout: { ...layout!, name: name.trim() } });
@@ -395,16 +428,21 @@ export default function LayoutEditorScreen() {
   }
 
   const panel = selectedFixture ? (
-    <FixtureEditor
-      key={JSON.stringify(selectedFixture)}
-      fixture={selectedFixture}
-      room={size}
-      units={units}
-      onChange={saveFixture}
-      onDelete={() => removeFixture(selectedFixture)}
-      onDuplicate={() => duplicateFixture(selectedFixture)}
-      onClose={() => selectFixture(null)}
-    />
+    <>
+      {selectedWarnings.length > 0 ? warningsCard : null}
+      <FixtureEditor
+        key={JSON.stringify(selectedFixture)}
+        fixture={selectedFixture}
+        room={size}
+        units={units}
+        onChange={saveFixture}
+        onDelete={() => removeFixture(selectedFixture)}
+        onDuplicate={() => duplicateFixture(selectedFixture)}
+        measureFrom={measureFrom}
+        onMeasureFromChange={setMeasureFrom}
+        onClose={() => selectFixture(null)}
+      />
+    </>
   ) : selectedOpening ? (
     <OpeningEditor
       key={JSON.stringify(selectedOpening)}
@@ -429,6 +467,8 @@ export default function LayoutEditorScreen() {
         onClose={() => selectPiece(null)}
         onEditItem={editItem}
         onSaveToFurniture={() => saveToFurniture(selected)}
+        measureFrom={measureFrom}
+        onMeasureFromChange={setMeasureFrom}
       />
     </>
   ) : (
@@ -437,8 +477,9 @@ export default function LayoutEditorScreen() {
         Tap a piece or fixture to select it, drag to move it. Tap a door or window to edit it.
         Changes save automatically.
       </AppText>
-      {pieces.length > 0 ? warningsCard : null}
+      {pieces.length > 0 || fixtures.length > 0 ? warningsCard : null}
       <PlacementTray
+        {...section('furniture')}
         roomName={data.roomName}
         roomItems={roomItems}
         otherItems={otherItems}
@@ -460,16 +501,37 @@ export default function LayoutEditorScreen() {
         onAddSize={(item) => editItem(item.id)}
       />
       <AddPieceForm
+        {...section('one-off')}
         units={units}
         room={size}
         onAdd={(input) => place({ ...input, itemId: null })}
       />
-      <OpeningsCard openings={openings} units={units} onSelect={selectOpening} onAdd={newOpening} />
-      <FixturesCard fixtures={fixtures} units={units} onSelect={selectFixture} onAdd={newFixture} />
-      <Card>
-        <AppText variant="heading">Layout</AppText>
+      <OpeningsCard
+        {...section('openings')}
+        openings={openings}
+        units={units}
+        onSelect={selectOpening}
+        onAdd={newOpening}
+      />
+      <FixturesCard
+        {...section('fixtures')}
+        fixtures={fixtures}
+        units={units}
+        onSelect={selectFixture}
+        onAdd={newFixture}
+      />
+      <CollapsibleCard title="Floor" summary={FLOOR_LABELS[data.floor]} {...section('floor')}>
+        <AppText variant="caption" muted>
+          Shared by every layout of this room.
+        </AppText>
+        <FloorPicker value={data.floor} onChange={changeFloor} />
+      </CollapsibleCard>
+      <CollapsibleCard
+        title="Layout"
+        summary={`Snap ${snap === 'on' ? 'on' : 'off'}`}
+        {...section('layout')}>
         <InlineInput value={layout.name} buttonLabel="Rename" onSubmit={rename} />
-        <AppText variant="label">Snap to grid ({formatLength(grid.stepMm, units)})</AppText>
+        <AppText variant="label">Snap in {formatLength(grid.snapMm, units)} steps</AppText>
         <SegmentedControl
           options={[
             { value: 'on', label: 'On' },
@@ -482,7 +544,7 @@ export default function LayoutEditorScreen() {
           <Button label="Duplicate" variant="secondary" onPress={duplicate} />
           <Button label="Delete layout" variant="danger" onPress={remove} />
         </View>
-      </Card>
+      </CollapsibleCard>
     </>
   );
 
@@ -504,6 +566,7 @@ export default function LayoutEditorScreen() {
             ]}>
             <LayoutCanvas
               room={size}
+              floor={data.floor}
               units={units}
               pieces={pieces}
               openings={openings}
