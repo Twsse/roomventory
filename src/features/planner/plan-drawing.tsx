@@ -32,6 +32,7 @@ import {
   type RoomSize,
 } from '@/domain/planner';
 import { formatLength, type UnitSystem } from '@/domain/units';
+import { FIT_VIEW, type View } from '@/domain/viewport';
 import { radius, typography, useAccents, useFloors, useTheme } from '@/ui';
 
 const LABEL_SIZE = typography.caption.fontSize;
@@ -44,19 +45,25 @@ export const WALL_PX = { editor: 8, thumbnail: 3 } as const;
 
 /**
  * Where the room sits in a viewport: pixels per mm, the room's inner top-left corner, and
- * how many mm the walls (`wallPx` wide on screen) take up at this scale.
+ * how many mm the walls (`wallPx` wide on screen) take up at this scale. `view` zooms and
+ * pans the fitted plan (see `src/domain/viewport.ts`).
  */
 export function planFrame(
   room: RoomSize,
   size: { width: number; height: number },
   padding: number,
   wallPx: number,
+  view: View = FIT_VIEW,
 ): { scale: number; originX: number; originY: number; wallMm: number } {
-  const scale = fitScale(room, size, padding + wallPx);
+  const fitted = fitScale(room, size, padding + wallPx);
+  const scale = fitted * view.zoom;
+  // The fitted plan's corner, then zoomed and panned like any other screen point.
+  const fittedX = (size.width - room.widthMm * fitted) / 2;
+  const fittedY = (size.height - room.lengthMm * fitted) / 2;
   return {
     scale,
-    originX: (size.width - room.widthMm * scale) / 2,
-    originY: (size.height - room.lengthMm * scale) / 2,
+    originX: fittedX * view.zoom + view.x,
+    originY: fittedY * view.zoom + view.y,
     wallMm: scale > 0 ? wallPx / scale : 0,
   };
 }
@@ -86,6 +93,8 @@ type Props = {
   fixtureSeverities?: Map<number, Severity>;
   /** The piece being dragged: draws its distances to the nearest walls. */
   dimensions?: { piece: PieceGeometry; units: UnitSystem } | null;
+  /** Zoom and pan; the whole room when unset. */
+  view?: View;
 };
 
 /** A room drawn to scale with its pieces; shared by the editor and layout thumbnails. */
@@ -106,10 +115,11 @@ export function PlanDrawing({
   severities,
   fixtureSeverities,
   dimensions,
+  view,
 }: Props) {
   const colors = useTheme();
   const floorColor = useFloors()[floor];
-  const { scale, originX, originY, wallMm } = planFrame(room, size, padding, wallPx);
+  const { scale, originX, originY, wallMm } = planFrame(room, size, padding, wallPx, view);
   if (scale <= 0) return null;
 
   const px = (mm: number) => mm * scale;

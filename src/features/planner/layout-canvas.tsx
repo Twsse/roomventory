@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+} from 'react-native-gesture-handler';
 
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, keepInRoom, snapToWalls, type Fixture } from '@/domain/fixtures';
@@ -17,7 +22,15 @@ import {
 } from '@/domain/planner';
 import type { FloorKind } from '@/domain/floors';
 import type { UnitSystem } from '@/domain/units';
-import { spacing } from '@/ui';
+import {
+  clampView,
+  FIT_VIEW,
+  isFit,
+  panBy,
+  zoomAt,
+  type View as PlanView,
+} from '@/domain/viewport';
+import { IconButton, radius, spacing, useTheme } from '@/ui';
 
 import { planFrame, PlanDrawing, WALL_PX } from './plan-drawing';
 
@@ -52,6 +65,12 @@ type Drag =
   | { type: 'piece'; piece: LayoutPiece; position: Point; moved: boolean }
   | { type: 'fixture'; fixture: Fixture; position: Point; moved: boolean };
 
+/** A finger on empty floor pans the zoomed plan, from the view it started at. */
+type Gesture = Drag | { type: 'view'; start: PlanView };
+
+/** How much one tap on the zoom buttons zooms in or out. */
+const ZOOM_STEP = 1.5;
+
 const PADDING = spacing.lg;
 
 /** Fingers are imprecise: a tap this many pixels from a door or window still selects it. */
@@ -63,7 +82,7 @@ const WALL_SNAP_PX = 12;
 /**
  * Draws the room to scale with a grid; tap a piece or fixture to select it, drag it to move
  * it (its distances to the nearest walls show while dragging). Tap a door or window to
- * select it.
+ * select it. Pinch (or the zoom buttons) to zoom; drag empty floor or use two fingers to pan.
  */
 export function LayoutCanvas({
   room,
@@ -83,10 +102,17 @@ export function LayoutCanvas({
   onMove,
   onMoveFixture,
 }: Props) {
+  const colors = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  // Kept within bounds when the canvas resizes, e.g. on rotation.
+  const [rawView, setView] = useState<PlanView>(FIT_VIEW);
+  const view = clampView(rawView, size);
+  // The pinch's last focal point, to pan along with two fingers.
+  const focal = useRef<Point | null>(null);
+  const drag = gesture && gesture.type !== 'view' ? gesture : null;
 
-  const { scale, originX, originY, wallMm } = planFrame(room, size, PADDING, WALL_PX.editor);
+  const { scale, originX, originY, wallMm } = planFrame(room, size, PADDING, WALL_PX.editor, view);
 
   type Translation = { translationX: number; translationY: number };
 
@@ -136,7 +162,7 @@ export function LayoutCanvas({
       if (fixture) onSelectFixture(fixture.id);
       else if (opening) onSelectOpening(opening.id);
       else onSelect(piece?.id ?? null);
-      setDrag(
+      setGesture(
         piece
           ? { type: 'piece', piece, position: { x: piece.xMm, y: piece.yMm }, moved: false }
           : fixture
@@ -146,11 +172,15 @@ export function LayoutCanvas({
                 position: { x: fixture.xMm, y: fixture.yMm },
                 moved: false,
               }
-            : null,
+            : { type: 'view', start: view },
       );
     },
     onUpdate: (event) => {
-      if (drag) setDrag({ ...drag, position: dragEnd(drag, event), moved: true });
+      if (gesture?.type === 'view') {
+        setView(panBy(gesture.start, event.translationX, event.translationY, size));
+      } else if (gesture) {
+        setGesture({ ...gesture, position: dragEnd(gesture, event), moved: true });
+      }
     },
     onDeactivate: (event) => {
       if (!drag || event.canceled) return;
@@ -160,8 +190,40 @@ export function LayoutCanvas({
       if (drag.type === 'piece') onMove({ ...drag.piece, ...at(position) });
       else onMoveFixture({ ...drag.fixture, ...at(position) });
     },
-    onFinalize: () => setDrag(null),
+    onFinalize: () => setGesture(null),
   });
+
+  // Two fingers zoom around the point between them and pan as they move. A drag in progress
+  // is dropped, so the piece goes back where it was.
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    onActivate: (event) => {
+      setGesture(null);
+      focal.current = { x: event.focalX, y: event.focalY };
+    },
+    onUpdate: (event) => {
+      const last = focal.current ?? { x: event.focalX, y: event.focalY };
+      const point = { x: event.focalX, y: event.focalY };
+      focal.current = point;
+      setView((current) =>
+        panBy(
+          zoomAt(clampView(current, size), event.scaleChange, point, size),
+          point.x - last.x,
+          point.y - last.y,
+          size,
+        ),
+      );
+    },
+    onFinalize: () => {
+      focal.current = null;
+    },
+  });
+  const gestures = useSimultaneousGestures(pan, pinch);
+
+  /** The zoom buttons zoom around the middle of the canvas. */
+  function zoomBy(factor: number) {
+    setView(zoomAt(view, factor, { x: size.width / 2, y: size.height / 2 }, size));
+  }
 
   // Checked against what's drawn, so problems show up live while dragging.
   const shown =
@@ -184,38 +246,53 @@ export function LayoutCanvas({
   }
 
   return (
-    <GestureDetector gesture={pan}>
-      <View style={styles.root} onLayout={onLayout} accessibilityLabel="Room plan">
-        <PlanDrawing
-          room={room}
-          floor={floor}
-          pieces={shown}
-          openings={openings}
-          fixtures={shownFixtures}
-          selectedOpeningId={selectedOpeningId}
-          selectedFixtureId={selectedFixtureId}
-          size={size}
-          padding={PADDING}
-          wallPx={WALL_PX.editor}
-          grid={grid}
-          selectedId={selectedId}
-          labels
-          severities={severities}
-          fixtureSeverities={fixtureSeverities}
-          dimensions={
-            drag?.moved
-              ? {
-                  piece: {
-                    ...(drag.type === 'piece' ? drag.piece : drag.fixture),
-                    ...at(drag.position),
-                  },
-                  units,
-                }
-              : null
-          }
-        />
+    <View style={styles.root}>
+      <GestureDetector gesture={gestures}>
+        <View style={styles.plan} onLayout={onLayout} accessibilityLabel="Room plan">
+          <PlanDrawing
+            room={room}
+            floor={floor}
+            pieces={shown}
+            openings={openings}
+            fixtures={shownFixtures}
+            selectedOpeningId={selectedOpeningId}
+            selectedFixtureId={selectedFixtureId}
+            size={size}
+            padding={PADDING}
+            wallPx={WALL_PX.editor}
+            grid={grid}
+            selectedId={selectedId}
+            labels
+            severities={severities}
+            fixtureSeverities={fixtureSeverities}
+            dimensions={
+              drag?.moved
+                ? {
+                    piece: {
+                      ...(drag.type === 'piece' ? drag.piece : drag.fixture),
+                      ...at(drag.position),
+                    },
+                    units,
+                  }
+                : null
+            }
+            view={view}
+          />
+        </View>
+      </GestureDetector>
+      {/* Outside the gesture area, so tapping a button doesn't deselect the piece. */}
+      <View style={[styles.zoom, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <IconButton icon="add" label="Zoom in" onPress={() => zoomBy(ZOOM_STEP)} />
+        <IconButton icon="remove" label="Zoom out" onPress={() => zoomBy(1 / ZOOM_STEP)} />
+        {isFit(view) ? null : (
+          <IconButton
+            icon="scan-outline"
+            label="Show the whole room"
+            onPress={() => setView(FIT_VIEW)}
+          />
+        )}
       </View>
-    </GestureDetector>
+    </View>
   );
 }
 
@@ -224,5 +301,14 @@ function at(point: Point): { xMm: number; yMm: number } {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  // Zoomed in, the plan reaches past the canvas edges.
+  root: { flex: 1, overflow: 'hidden' },
+  plan: { flex: 1 },
+  zoom: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });
