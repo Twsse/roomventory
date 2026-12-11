@@ -300,12 +300,13 @@ export default function LayoutEditorScreen() {
   async function savePiece(next: LayoutPiece) {
     const { itemId } = next;
     const previous = pieces.find((piece) => piece.id === next.id);
-    const { canOverlap, floorCovering, pieceType, shape, extraWidthMm, extraDepthMm } = next;
+    const { canOverlap, floorCovering, onTop, pieceType, shape, extraWidthMm, extraDepthMm } = next;
     if (
       itemId !== null &&
       previous &&
       (previous.canOverlap !== canOverlap ||
         previous.floorCovering !== floorCovering ||
+        previous.onTop !== onTop ||
         previous.pieceType !== pieceType ||
         previous.shape !== shape ||
         previous.extraWidthMm !== extraWidthMm ||
@@ -321,6 +322,7 @@ export default function LayoutEditorScreen() {
                   ...piece,
                   canOverlap,
                   floorCovering,
+                  onTop,
                   pieceType,
                   shape,
                   extraWidthMm,
@@ -332,6 +334,7 @@ export default function LayoutEditorScreen() {
       await setItemPlanOptions(db, itemId, {
         canOverlap,
         floorCovering,
+        onTop,
         pieceType,
         shape,
         extraWidthMm,
@@ -374,6 +377,7 @@ export default function LayoutEditorScreen() {
       color: piece.color ?? null,
       canOverlap: piece.canOverlap ?? false,
       floorCovering: piece.floorCovering ?? false,
+      onTop: piece.onTop ?? false,
       pieceType: piece.pieceType ?? null,
       // New pieces go on top once the layout has a manual order.
       stackOrder: nextStackOrder(pieces),
@@ -395,6 +399,7 @@ export default function LayoutEditorScreen() {
     depthMm: number;
     canOverlap?: boolean;
     floorCovering?: boolean;
+    onTop?: boolean;
     pieceType?: PieceType | null;
     shape?: FootprintShape;
     extraWidthMm?: number | null;
@@ -539,6 +544,7 @@ export default function LayoutEditorScreen() {
             depthMm: item.depthMm,
             canOverlap: item.canOverlap,
             floorCovering: item.floorCovering,
+            onTop: item.onTop,
             pieceType: item.pieceType,
             shape: item.shape,
             extraWidthMm: item.extraWidthMm,

@@ -65,13 +65,8 @@ export const turns = [
   { label: '↻ 90°', delta: 90 },
 ];
 
-export function parseDegrees(text: string): number | null {
-  const value = Number(text.trim().replace(',', '.').replace('°', ''));
-  return text.trim() !== '' && Number.isFinite(value) ? value : null;
-}
-
 /**
- * Controls for the selected piece: quick turns, and exact size, position and rotation.
+ * Controls for the selected piece: quick turns, and exact size and position.
  * Mount it with a `key` that changes with the piece, so the fields follow drags.
  */
 export function PieceEditor({
@@ -99,7 +94,6 @@ export function PieceEditor({
   const distances = distancesFrom(piece, room, measureFrom);
   const [fromX, setFromX] = useState(lengthText(distances.x, units));
   const [fromY, setFromY] = useState(lengthText(distances.y, units));
-  const [rotation, setRotation] = useState(String(piece.rotationDeg));
   const [extraWidth, setExtraWidth] = useState(lengthText(piece.extraWidthMm, units));
   const [extraDepth, setExtraDepth] = useState(lengthText(piece.extraDepthMm, units));
   const [showErrors, setShowErrors] = useState(false);
@@ -118,7 +112,6 @@ export function PieceEditor({
   // Empty means the default size; anything else must be a real length.
   const extraError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && (!p.valid || p.mm === 0) ? 'Enter a size' : null;
-  const degrees = parseDegrees(rotation);
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && (!p.valid || !p.mm) ? 'Enter a size' : null;
   const positionError = (p: { mm: number | null; valid: boolean }) =>
@@ -152,8 +145,7 @@ export function PieceEditor({
       !d.mm ||
       (itemId === null && (!parsed.height.valid || parsed.height.mm === 0)) ||
       l.mm === null ||
-      t.mm === null ||
-      degrees === null
+      t.mm === null
     ) {
       setShowErrors(true);
       return;
@@ -165,7 +157,6 @@ export function PieceEditor({
       depthMm: d.mm,
       // Linked pieces take their height from the furniture.
       heightMm: itemId === null ? parsed.height.mm : piece.heightMm,
-      rotationDeg: normalizeRotation(degrees),
       extraWidthMm: isL ? ew.mm : piece.extraWidthMm,
       extraDepthMm: isL ? ed.mm : piece.extraDepthMm,
     };
@@ -294,8 +285,8 @@ export function PieceEditor({
       />
       <OverlapPicker
         value={piece}
-        onChange={({ canOverlap, floorCovering }) =>
-          onChange({ ...piece, canOverlap, floorCovering })
+        onChange={({ canOverlap, floorCovering, onTop }) =>
+          onChange({ ...piece, canOverlap, floorCovering, onTop })
         }
       />
       <View style={styles.field}>
@@ -313,8 +304,7 @@ export function PieceEditor({
           ))}
         </View>
         <AppText variant="caption" muted>
-          Moves it over or under the pieces it overlaps
-          {piece.floorCovering ? ' (other rugs and mats only)' : ''}.
+          Moves it over or under the pieces it overlaps that have the same overlap setting.
         </AppText>
       </View>
       <PositionFields
@@ -326,14 +316,6 @@ export function PieceEditor({
         onChangeY={setFromY}
         xError={positionError(parsed.left)}
         yError={positionError(parsed.top)}
-      />
-      <TextField
-        label="Rotation (°)"
-        hint="Clockwise; 0° faces the bottom wall"
-        value={rotation}
-        onChangeText={setRotation}
-        error={showErrors && degrees === null ? 'Enter an angle' : null}
-        keyboardType="numbers-and-punctuation"
       />
       <View style={styles.actions}>
         <View style={styles.actionGroup}>

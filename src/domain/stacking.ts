@@ -4,7 +4,7 @@
  */
 
 import { overlaps } from './geometry';
-import { drawOrder, type PieceGeometry, type Stackable } from './planner';
+import { drawOrder, layerOf, type PieceGeometry, type Stackable } from './planner';
 
 export type StackMove = 'front' | 'forward' | 'backward' | 'back';
 
@@ -12,8 +12,9 @@ type StackPiece = PieceGeometry & Stackable & { id: number };
 
 /**
  * The new stacking order after moving piece `id`, as a map from piece id to `stackOrder`
- * holding only the pieces that change; null when the piece can't move that way. Floor
- * coverings stay under everything else, so a piece only moves among its own kind.
+ * holding only the pieces that change; null when the piece can't move that way. The
+ * overlap choice keeps its layer (rugs under everything, a lamp on top), so a piece only
+ * moves among pieces with the same choice.
  * "Forward" and "backward" step past the next piece it actually overlaps, so a tap always
  * makes a visible change.
  */
@@ -28,7 +29,7 @@ export function restack<T extends StackPiece>(
   const piece = order[from];
   const group = order
     .map((p, index) => ({ p, index }))
-    .filter(({ p }) => Boolean(p.floorCovering) === Boolean(piece.floorCovering))
+    .filter(({ p }) => layerOf(p) === layerOf(piece))
     .map(({ index }) => index);
   const above = group.filter((index) => index > from);
   const below = group.filter((index) => index < from).reverse();

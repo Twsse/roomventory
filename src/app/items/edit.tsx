@@ -51,6 +51,7 @@ export default function EditItemScreen() {
   const [notes, setNotes] = useState('');
   const [canOverlap, setCanOverlap] = useState(false);
   const [floorCovering, setFloorCovering] = useState(false);
+  const [onTop, setOnTop] = useState(false);
   const [pieceType, setPieceType] = useState<PieceType | null>(null);
   const [shape, setShape] = useState<FootprintShape>('rect');
   const [extraWidth, setExtraWidth] = useState('');
@@ -81,6 +82,7 @@ export default function EditItemScreen() {
         setNotes(item.notes);
         setCanOverlap(item.canOverlap);
         setFloorCovering(item.floorCovering);
+        setOnTop(item.onTop);
         setPieceType(item.pieceType);
         setShape(item.shape);
         setExtraWidth(lengthText(item.extraWidthMm, units));
@@ -147,6 +149,7 @@ export default function EditItemScreen() {
       heightMm: parsed.heightMm.mm,
       canOverlap,
       floorCovering,
+      onTop,
       pieceType,
       shape,
       extraWidthMm: isL ? parsedExtra.width.mm : null,
@@ -253,10 +256,11 @@ export default function EditItemScreen() {
       <Card>
         <PieceTypePicker value={pieceType} name={name} onChange={setPieceType} />
         <OverlapPicker
-          value={{ canOverlap, floorCovering }}
+          value={{ canOverlap, floorCovering, onTop }}
           onChange={(next) => {
             setCanOverlap(next.canOverlap);
             setFloorCovering(next.floorCovering);
+            setOnTop(next.onTop);
           }}
         />
       </Card>

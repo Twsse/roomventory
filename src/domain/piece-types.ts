@@ -1,7 +1,8 @@
 /**
  * Generic piece types for the planner. A type only changes how a piece's outline is drawn
- * (corners, fill weight, a back band, the front edge), so every piece is styled by the same
- * rules and "other" is a real style too. No icons or drawn details.
+ * (corners, fill weight, a back band, the front edge, a decor piece's soft edge and inner
+ * ring), so every piece is styled by the same rules and "other" is a real style too. No
+ * icons or per-item drawings.
  */
 
 export type PieceType = 'seating' | 'table' | 'bed' | 'storage' | 'decor' | 'other';
@@ -94,6 +95,13 @@ export type PieceStyle = {
   frontEdge: boolean;
   /** Multiplies the outline's stroke width. */
   strokeWeight: number;
+  /**
+   * Round pieces only: the number of soft lobes along the edge (a leafy plant, a pleated
+   * shade), or 0 for a smooth edge.
+   */
+  lobes: number;
+  /** Inset of a thin inner outline (a lampshade's ring, a frame, a planter's rim), or 0. */
+  insetMm: number;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -103,6 +111,13 @@ export function pieceStyle(
   type: PieceType,
   size: { widthMm: number; depthMm: number },
 ): PieceStyle {
+  return { lobes: 0, insetMm: 0, ...outlineStyle(type, size) };
+}
+
+function outlineStyle(
+  type: PieceType,
+  size: { widthMm: number; depthMm: number },
+): Omit<PieceStyle, 'lobes' | 'insetMm'> & Partial<PieceStyle> {
   const shorter = Math.min(size.widthMm, size.depthMm);
   const corner = (mm: number) => Math.min(mm, shorter / 2);
   switch (type) {
@@ -125,7 +140,7 @@ export function pieceStyle(
     case 'table':
       return {
         cornerMm: corner(15),
-        fillWeight: 0.6,
+        fillWeight: 0.8,
         backBandMm: 0,
         frontEdge: true,
         strokeWeight: 1,
@@ -136,10 +151,13 @@ export function pieceStyle(
       return {
         // Small corners only: the shape picker decides whether a piece is round.
         cornerMm: corner(40),
-        fillWeight: 0.6,
+        fillWeight: 0.9,
         backBandMm: 0,
         frontEdge: false,
-        strokeWeight: 0.75,
+        strokeWeight: 1,
+        // About one lobe per 5 cm of width: a small plant gets a few, a big one more.
+        lobes: Math.round(clamp(shorter / 50, 7, 14)),
+        insetMm: clamp(shorter * 0.2, 25, 150),
       };
     case 'other':
       return { cornerMm: 0, fillWeight: 1, backBandMm: 0, frontEdge: true, strokeWeight: 1 };

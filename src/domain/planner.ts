@@ -288,17 +288,50 @@ export type Stackable = {
   canOverlap: boolean;
   /** A rug or mat: always drawn under every other piece. */
   floorCovering?: boolean;
+  /** Sits on other pieces (a lamp on a table): drawn over pieces that don't. */
+  onTop?: boolean;
   /** Set by moving a piece to the front or back; 0 until then. Higher is drawn later. */
   stackOrder?: number;
   heightMm?: number | null;
 };
 
 /**
+ * How a piece may overlap others, from bottom to top: not at all is the middle layer.
+ * Each piece's own setting decides where it goes, so a lamp can be put on a table
+ * without changing the table.
+ */
+export type Overlap = 'floor' | 'under' | 'none' | 'top';
+
+const LAYERS: readonly Overlap[] = ['floor', 'under', 'none', 'top'];
+
+export function overlapOf(piece: Stackable): Overlap {
+  if (piece.floorCovering) return 'floor';
+  if (!piece.canOverlap) return 'none';
+  return piece.onTop ? 'top' : 'under';
+}
+
+/** The stored flags for an overlap choice. Every choice but 'none' may overlap freely. */
+export function overlapFlags(
+  overlap: Overlap,
+): Required<Pick<Stackable, 'canOverlap' | 'floorCovering' | 'onTop'>> {
+  return {
+    canOverlap: overlap !== 'none',
+    floorCovering: overlap === 'floor',
+    onTop: overlap === 'top',
+  };
+}
+
+/** The drawing layer of a piece: 0 for floor coverings up to 3 for pieces on top. */
+export function layerOf(piece: Stackable): number {
+  return LAYERS.indexOf(overlapOf(piece));
+}
+
+/**
  * Pieces in drawing order (later pieces are drawn on top):
- * 1. floor coverings (rugs, mats) go first, so they lie under everything;
+ * 1. by layer: floor coverings (rugs), then pieces that slide under others (chairs), then
+ *    ordinary pieces, then pieces that sit on top (a lamp on a table);
  * 2. then the manual stacking order, from moving pieces to the front or back;
- * 3. then pieces that can overlap others (chairs under a table) before the rest;
- * 4. then lower pieces before taller ones. A piece without a height counts as ordinary
+ * 3. then lower pieces before taller ones. A piece without a height counts as ordinary
  *    furniture height. Pieces that are equal on all of these keep their order.
  * Hit testing uses the same order, so a tap on a sofa standing on a rug picks the sofa.
  */
@@ -307,10 +340,7 @@ export function drawOrder<T extends Stackable>(pieces: readonly T[]): T[] {
   // Array sort is stable, so equal pieces keep the order they were added in.
   return [...pieces].sort(
     (a, b) =>
-      Number(Boolean(b.floorCovering)) - Number(Boolean(a.floorCovering)) ||
-      (a.stackOrder ?? 0) - (b.stackOrder ?? 0) ||
-      Number(b.canOverlap) - Number(a.canOverlap) ||
-      height(a) - height(b),
+      layerOf(a) - layerOf(b) || (a.stackOrder ?? 0) - (b.stackOrder ?? 0) || height(a) - height(b),
   );
 }
 

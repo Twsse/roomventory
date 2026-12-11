@@ -44,6 +44,14 @@ describe('restack', () => {
     expect(restack(list, 11, 'forward')).toBeNull();
   });
 
+  it('keeps pieces that sit on top over the rest', () => {
+    const lamp = { ...a, id: 12, canOverlap: true, onTop: true };
+    const list = [lamp, b, c];
+    expect(moved(12, 'back', list)).toBeNull();
+    expect(restack(list, 2, 'front')).not.toBeNull();
+    expect(moved(2, 'front', list)).toEqual([4, 2, 12]);
+  });
+
   it('only returns the pieces whose order changes', () => {
     const orders = restack([a, b], 1, 'front');
     // b moves to 0, where it already was; only a changes.

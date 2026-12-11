@@ -571,7 +571,7 @@ function PieceShape({
   // The type only changes the outline treatment; see `pieceStyle`.
   const style = pieceStyle(resolvePieceType(piece.pieceType, piece.label), piece);
   const shade = pieceShade(piece.heightMm, selected, style.fillWeight);
-  // Rugs and mats lie flat: no shadow, and see-through so the floor shows.
+  // Rugs and mats lie flat: no shadow.
   const shadowPx = piece.floorCovering ? 0 : shade.shadowPx * shadowScale;
   // Problems override the piece's own colour, so warnings always read the same.
   const tint =
@@ -604,7 +604,7 @@ function PieceShape({
   };
   const shadowStyle = { fill: colors.planShadow, stroke: 'none' };
   // An opaque base under the tint, so pieces read solid and their own shadow (or what they
-  // stand on) doesn't show through. Floor coverings stay see-through.
+  // stand on) doesn't show through.
   const baseStyle = { fill: colors.surface, stroke: 'none' };
   const toPx = (list: Point[]) => list.map((p) => `${p.x * scale},${p.y * scale}`).join(' ');
   const rad = (piece.rotationDeg * Math.PI) / 180;
@@ -631,8 +631,12 @@ function PieceShape({
       />
     ) : null;
 
+  // Decor gets a soft, lobed edge when round (rugs stay smooth: they lie flat).
+  const lobed = piece.shape === 'round' && style.lobes > 0 && !piece.floorCovering;
+
   // The plain outline in a given style; the shadow is the same shape, flat and offset.
   function silhouette(paint: typeof outline | typeof shadowStyle) {
+    if (lobed) return <Path d={lobedPath(width / 2, depth / 2, style.lobes)} {...paint} />;
     if (piece.shape === 'round') {
       return <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...paint} />;
     }
@@ -650,10 +654,57 @@ function PieceShape({
     );
   }
 
+  // A thin inner outline (a shade's ring, a planter's rim, a rug's border), when there's
+  // room for it on screen.
+  const inset = style.insetMm * scale;
+  const innerW = width / 2 - inset;
+  const innerD = depth / 2 - inset;
+  const innerPaint = {
+    fill: 'none',
+    stroke: tint,
+    strokeWidth: 1,
+    strokeOpacity: 0.9,
+  };
+  const inner =
+    inset > 0 && !lShaped && Math.min(innerW, innerD) >= 3 ? (
+      piece.shape === 'round' ? (
+        <>
+          <Ellipse cx={0} cy={0} rx={innerW} ry={innerD} {...innerPaint} />
+          {piece.floorCovering ? null : (
+            // The centre, like a lamp's bulb or a plant's stem seen from above.
+            <Ellipse
+              cx={0}
+              cy={0}
+              rx={Math.max(innerW * 0.3, 1.5)}
+              ry={Math.max(innerD * 0.3, 1.5)}
+              fill={tint}
+              fillOpacity={Math.min(outline.fillOpacity + 0.3, 1)}
+              stroke="none"
+            />
+          )}
+        </>
+      ) : (
+        <Rect
+          x={-innerW}
+          y={-innerD}
+          width={innerW * 2}
+          height={innerD * 2}
+          rx={Math.max(corner - inset, 0)}
+          ry={Math.max(corner - inset, 0)}
+          {...innerPaint}
+        />
+      )
+    ) : null;
+
   let body;
   if (piece.shape === 'round') {
     // Round pieces have no front edge.
-    body = <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...outline} />;
+    body = (
+      <>
+        {silhouette(outline)}
+        {inner}
+      </>
+    );
   } else if (lShaped) {
     const { outline: points, front } = lOutline(piece);
     body = (
@@ -671,6 +722,7 @@ function PieceShape({
       <>
         {silhouette(outline)}
         {backBand}
+        {inner}
         {/* The thicker edge (or the back band) marks the front, so 180° turns are visible. */}
         {style.frontEdge ? (
           <Line
@@ -698,7 +750,7 @@ function PieceShape({
         </G>
       ) : null}
       <G transform={`translate(${x} ${y}) rotate(${piece.rotationDeg})`}>
-        {piece.floorCovering ? null : silhouette(baseStyle)}
+        {silhouette(baseStyle)}
         {body}
       </G>
       {showLabel ? (
@@ -715,4 +767,22 @@ function PieceShape({
       ) : null}
     </G>
   );
+}
+
+/**
+ * A round outline with soft lobes, centred on 0,0: each lobe bulges out to the full radius
+ * between dips 12% further in, so it stays inside the piece's footprint.
+ */
+function lobedPath(rx: number, ry: number, lobes: number): string {
+  const dip = 0.88;
+  const step = (Math.PI * 2) / lobes;
+  // A quadratic curve peaks halfway between its ends and its control point.
+  const control = 2 - dip * Math.cos(step / 2);
+  const at = (angle: number, r: number) =>
+    `${(Math.cos(angle) * rx * r).toFixed(2)} ${(Math.sin(angle) * ry * r).toFixed(2)}`;
+  let d = `M ${at(0, dip)}`;
+  for (let i = 0; i < lobes; i++) {
+    d += ` Q ${at((i + 0.5) * step, control)} ${at((i + 1) * step, dip)}`;
+  }
+  return `${d} Z`;
 }

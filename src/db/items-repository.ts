@@ -23,6 +23,8 @@ export type Item = {
   canOverlap: boolean;
   /** A rug or mat: drawn under every other piece in layouts. */
   floorCovering: boolean;
+  /** Sits on other pieces in layouts (a lamp on a table): drawn over them. */
+  onTop: boolean;
   /** How it's drawn in layouts; null to guess from the name. */
   pieceType: PieceType | null;
   /** Outline in the planner; see `FootprintShape`. */
@@ -46,6 +48,8 @@ export type ItemInput = {
   heightMm: number | null;
   canOverlap: boolean;
   floorCovering: boolean;
+  /** Defaults to false. */
+  onTop?: boolean;
   pieceType: PieceType | null;
   shape: FootprintShape;
   extraWidthMm: number | null;
@@ -67,6 +71,7 @@ type ItemRow = {
   height_mm: number | null;
   can_overlap: number;
   floor_covering: number;
+  on_top: number;
   piece_type: string | null;
   shape: string;
   extra_width_mm: number | null;
@@ -77,7 +82,7 @@ type ItemRow = {
 const SELECT_ITEMS = `
   SELECT i.id, i.room_id, r.name AS room_name, r.color AS room_color, i.category, i.name, i.location_detail,
          i.notes, i.tags, i.width_mm, i.depth_mm, i.height_mm, i.can_overlap, i.shape, i.extra_width_mm, i.extra_depth_mm,
-         i.floor_covering, i.piece_type,
+         i.floor_covering, i.piece_type, i.on_top,
          (SELECT p.uri FROM item_photos p WHERE p.item_id = i.id
            ORDER BY p.sort_order, p.id LIMIT 1) AS photo_uri
     FROM items i
@@ -99,6 +104,7 @@ function toItem(row: ItemRow): Item {
     heightMm: row.height_mm,
     canOverlap: row.can_overlap === 1,
     floorCovering: row.floor_covering === 1,
+    onTop: row.on_top === 1,
     pieceType: toPieceType(row.piece_type),
     shape: toFootprintShape(row.shape),
     extraWidthMm: row.extra_width_mm,
@@ -136,6 +142,7 @@ function toParams(input: ItemInput) {
     input.extraDepthMm,
     input.floorCovering ? 1 : 0,
     input.pieceType,
+    input.onTop ? 1 : 0,
   ] as const;
 }
 
@@ -160,8 +167,8 @@ export async function createItem(db: Db, input: ItemInput): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO items
             (room_id, name, location_detail, notes, tags, width_mm, depth_mm, height_mm,
-             can_overlap, shape, extra_width_mm, extra_depth_mm, floor_covering, piece_type)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             can_overlap, shape, extra_width_mm, extra_depth_mm, floor_covering, piece_type, on_top)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toParams(input),
   );
   return result.lastInsertRowId;
@@ -179,14 +186,15 @@ export async function updateItem(db: Db, id: number, input: ItemInput): Promise<
       `UPDATE items
           SET room_id = ?, name = ?, location_detail = ?, notes = ?, tags = ?,
               width_mm = ?, depth_mm = ?, height_mm = ?, can_overlap = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?,
-              floor_covering = ?, piece_type = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              floor_covering = ?, piece_type = ?, on_top = ?,
+              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = ?`,
       ...params,
       id,
     );
     await db.runAsync(
       `UPDATE layout_items
-          SET label = ?, can_overlap = ?, floor_covering = ?, piece_type = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?,
+          SET label = ?, can_overlap = ?, floor_covering = ?, piece_type = ?, on_top = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?,
               height_mm = NULLIF(?, 0),
               width_mm = COALESCE(NULLIF(?, 0), width_mm),
               depth_mm = COALESCE(NULLIF(?, 0), depth_mm)
@@ -195,6 +203,7 @@ export async function updateItem(db: Db, id: number, input: ItemInput): Promise<
       params[8],
       params[12],
       params[13],
+      params[14],
       input.shape,
       input.extraWidthMm,
       input.extraDepthMm,
@@ -210,6 +219,8 @@ export async function updateItem(db: Db, id: number, input: ItemInput): Promise<
 export type PlanOptions = {
   canOverlap: boolean;
   floorCovering: boolean;
+  /** Defaults to false. */
+  onTop?: boolean;
   pieceType: PieceType | null;
   shape: FootprintShape;
   extraWidthMm: number | null;
@@ -217,7 +228,7 @@ export type PlanOptions = {
 };
 
 /**
- * Changes only the item's overlap and floor-covering settings, type and shape, for it and every piece placed from it.
+ * Changes only the item's overlap settings, type and shape, for it and every piece placed from it.
  */
 export async function setItemPlanOptions(db: Db, id: number, options: PlanOptions): Promise<void> {
   const params = [
@@ -227,11 +238,13 @@ export async function setItemPlanOptions(db: Db, id: number, options: PlanOption
     options.extraDepthMm,
     options.floorCovering ? 1 : 0,
     options.pieceType,
+    options.onTop ? 1 : 0,
   ] as const;
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `UPDATE items SET can_overlap = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?,
-              floor_covering = ?, piece_type = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              floor_covering = ?, piece_type = ?, on_top = ?,
+              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         WHERE id = ?`,
       ...params,
       id,
@@ -239,7 +252,7 @@ export async function setItemPlanOptions(db: Db, id: number, options: PlanOption
     await db.runAsync(
       `UPDATE layout_items
           SET can_overlap = ?, shape = ?, extra_width_mm = ?, extra_depth_mm = ?, floor_covering = ?,
-              piece_type = ?
+              piece_type = ?, on_top = ?
         WHERE item_id = ?`,
       ...params,
       id,

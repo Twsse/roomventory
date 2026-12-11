@@ -5,9 +5,9 @@ describe('pieceShade', () => {
     const rug = pieceShade(10, false);
     const bench = pieceShade(450, false);
     const wardrobe = pieceShade(2100, false);
-    expect(rug).toEqual({ fillOpacity: 0.15, shadowPx: 0 });
+    expect(rug).toEqual({ fillOpacity: 0.4, shadowPx: 0 });
     expect(bench.fillOpacity).toBeGreaterThan(rug.fillOpacity);
-    expect(wardrobe).toEqual({ fillOpacity: 0.5, shadowPx: 8 });
+    expect(wardrobe).toEqual({ fillOpacity: 0.75, shadowPx: 8 });
     expect(bench.shadowPx).toBeLessThan(wardrobe.shadowPx);
   });
 
@@ -18,6 +18,9 @@ describe('pieceShade', () => {
   });
 
   it('fills selected pieces stronger', () => {
-    expect(pieceShade(750, true).fillOpacity).toBeCloseTo(pieceShade(750, false).fillOpacity + 0.2);
+    expect(pieceShade(750, true).fillOpacity).toBeCloseTo(
+      pieceShade(750, false).fillOpacity + 0.15,
+    );
+    expect(pieceShade(2100, true, 1.3).fillOpacity).toBe(0.9);
   });
 });

@@ -14,6 +14,8 @@ import {
   snapToGrid,
   footprintBox,
   lExtra,
+  overlapFlags,
+  overlapOf,
   type PieceGeometry,
 } from './planner';
 
@@ -116,11 +118,32 @@ describe('drawOrder with floor coverings and a manual order', () => {
     expect(drawOrder([desk2, lamp, rug]).map((p) => p.id)).toEqual([1, 2, 3]);
   });
 
-  it('puts the manual order before overlap and height', () => {
-    const table = { ...desk, id: 1, canOverlap: false, stackOrder: 0 };
-    const chair = { ...desk, id: 2, canOverlap: true, stackOrder: 1 };
+  it('puts the overlap layer before the manual order, and the manual order before height', () => {
+    const table = { ...desk, id: 1, canOverlap: false, stackOrder: 0, heightMm: 700 };
+    const chair = { ...desk, id: 2, canOverlap: true, stackOrder: 9 };
     const rug = { ...desk, id: 3, canOverlap: true, floorCovering: true, stackOrder: 5 };
-    expect(drawOrder([table, chair, rug]).map((p) => p.id)).toEqual([3, 1, 2]);
+    const shelf = { ...desk, id: 4, canOverlap: false, stackOrder: 1, heightMm: 300 };
+    expect(drawOrder([table, chair, rug, shelf]).map((p) => p.id)).toEqual([3, 2, 1, 4]);
+  });
+
+  it('draws pieces that sit on top over everything else, whatever their height', () => {
+    const table = { ...desk, id: 1, canOverlap: false, heightMm: 750, stackOrder: 3 };
+    const lamp = { ...desk, id: 2, canOverlap: true, onTop: true, heightMm: 400 };
+    const chair = { ...desk, id: 3, canOverlap: true, heightMm: 900 };
+    expect(drawOrder([lamp, table, chair]).map((p) => p.id)).toEqual([3, 1, 2]);
+  });
+});
+
+describe('overlapOf and overlapFlags', () => {
+  it('round-trips every choice', () => {
+    for (const overlap of ['none', 'under', 'top', 'floor'] as const) {
+      expect(overlapOf(overlapFlags(overlap))).toBe(overlap);
+    }
+  });
+
+  it('lets every choice but none overlap freely', () => {
+    expect(overlapFlags('none').canOverlap).toBe(false);
+    expect(overlapFlags('top')).toEqual({ canOverlap: true, floorCovering: false, onTop: true });
   });
 });
 

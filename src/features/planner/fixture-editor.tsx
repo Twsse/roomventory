@@ -24,7 +24,7 @@ import {
 import { formatDimensions, lengthText, readLength, type UnitSystem } from '@/domain/units';
 import { AppText, Button, Card, ChipSelect, IconButton, spacing, TextField } from '@/ui';
 
-import { parseDegrees, turns } from './piece-editor';
+import { turns } from './piece-editor';
 import { PositionFields } from './position-fields';
 
 type Props = {
@@ -81,9 +81,7 @@ export function FixtureEditor({
   const distances = distancesFrom(fixture, room, measureFrom);
   const [fromX, setFromX] = useState(lengthText(distances.x, units));
   const [fromY, setFromY] = useState(lengthText(distances.y, units));
-  const [rotation, setRotation] = useState(String(fixture.rotationDeg));
   const [showErrors, setShowErrors] = useState(false);
-  const degrees = parseDegrees(rotation);
 
   const parsed = {
     width: readLength(width, fixture.widthMm, units),
@@ -125,7 +123,7 @@ export function FixtureEditor({
 
   function apply() {
     const { width: w, depth: d, left: l, top: t } = parsed;
-    if (!w.mm || !d.mm || l.mm === null || t.mm === null || degrees === null) {
+    if (!w.mm || !d.mm || l.mm === null || t.mm === null) {
       setShowErrors(true);
       return;
     }
@@ -134,7 +132,6 @@ export function FixtureEditor({
       label: label.trim() || null,
       widthMm: w.mm,
       depthMm: d.mm,
-      rotationDeg: normalizeRotation(degrees),
     };
     commit({ ...resized, ...at(centreAtDistances(resized, room, measureFrom, l.mm, t.mm)) });
   }
@@ -147,8 +144,8 @@ export function FixtureEditor({
             {fixtureName(fixture)}
           </AppText>
           <AppText variant="caption" muted>
-            {formatDimensions(fixture.widthMm, fixture.depthMm, units)} · Part of the room, so it
-            shows in every layout of it.
+            {formatDimensions(fixture.widthMm, fixture.depthMm, units)} · {fixture.rotationDeg}° ·
+            Part of the room, so it shows in every layout of it.
           </AppText>
         </View>
         <IconButton icon="close" label="Deselect" onPress={onClose} />
@@ -212,14 +209,6 @@ export function FixtureEditor({
         onChangeY={setFromY}
         xError={positionError(parsed.left)}
         yError={positionError(parsed.top)}
-      />
-      <TextField
-        label="Rotation (°)"
-        hint="Clockwise; 0° backs onto the top wall"
-        value={rotation}
-        onChangeText={setRotation}
-        error={showErrors && degrees === null ? 'Enter an angle' : null}
-        keyboardType="numbers-and-punctuation"
       />
       <View style={styles.actions}>
         <View style={styles.actionGroup}>

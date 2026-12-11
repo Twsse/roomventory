@@ -41,7 +41,7 @@ export default function RootLayout() {
       ...base.colors,
       primary: colors.primary,
       background: colors.background,
-      card: colors.surface,
+      card: colors.bar,
       text: colors.text,
       border: colors.border,
     },

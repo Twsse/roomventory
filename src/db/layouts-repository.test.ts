@@ -95,6 +95,7 @@ describe('layouts repository', () => {
       color: 'teal',
       canOverlap: true,
       floorCovering: true,
+      onTop: true,
       stackOrder: 3,
       pieceType: 'decor',
       shape: 'l-left',
@@ -149,6 +150,7 @@ describe('layouts repository', () => {
       color: null,
       canOverlap: false,
       floorCovering: false,
+      onTop: false,
       pieceType: null,
       stackOrder: 0,
       shape: 'rect',
@@ -319,7 +321,8 @@ describe('furniture in layouts', () => {
 
     await setItemPlanOptions(db, item, {
       canOverlap: true,
-      floorCovering: true,
+      floorCovering: false,
+      onTop: true,
       pieceType: 'table',
       shape: 'round',
       extraWidthMm: null,
@@ -328,17 +331,12 @@ describe('furniture in layouts', () => {
     expect(await getItem(db, item)).toMatchObject({
       name: 'Desk',
       canOverlap: true,
-      floorCovering: true,
+      onTop: true,
       pieceType: 'table',
       shape: 'round',
     });
     expect(
-      (await listPieces(db, layout)).map((p) => [
-        p.canOverlap,
-        p.floorCovering,
-        p.pieceType,
-        p.shape,
-      ]),
+      (await listPieces(db, layout)).map((p) => [p.canOverlap, p.onTop, p.pieceType, p.shape]),
     ).toEqual([
       [true, true, 'table', 'round'],
       [true, true, 'table', 'round'],
