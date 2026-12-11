@@ -96,6 +96,7 @@ describe('layouts repository', () => {
       canOverlap: true,
       floorCovering: true,
       stackOrder: 3,
+      pieceType: 'decor',
       shape: 'l-left',
       extraWidthMm: 800,
       extraDepthMm: 600,
@@ -148,6 +149,7 @@ describe('layouts repository', () => {
       color: null,
       canOverlap: false,
       floorCovering: false,
+      pieceType: null,
       stackOrder: 0,
       shape: 'rect',
       extraWidthMm: null,
@@ -237,6 +239,7 @@ describe('furniture in layouts', () => {
     heightMm: 750,
     canOverlap: false,
     floorCovering: false,
+    pieceType: null,
     shape: 'rect',
     extraWidthMm: null,
     extraDepthMm: null,
@@ -317,6 +320,7 @@ describe('furniture in layouts', () => {
     await setItemPlanOptions(db, item, {
       canOverlap: true,
       floorCovering: true,
+      pieceType: 'table',
       shape: 'round',
       extraWidthMm: null,
       extraDepthMm: null,
@@ -325,14 +329,20 @@ describe('furniture in layouts', () => {
       name: 'Desk',
       canOverlap: true,
       floorCovering: true,
+      pieceType: 'table',
       shape: 'round',
     });
     expect(
-      (await listPieces(db, layout)).map((p) => [p.canOverlap, p.floorCovering, p.shape]),
+      (await listPieces(db, layout)).map((p) => [
+        p.canOverlap,
+        p.floorCovering,
+        p.pieceType,
+        p.shape,
+      ]),
     ).toEqual([
-      [true, true, 'round'],
-      [true, true, 'round'],
-      [false, false, 'rect'],
+      [true, true, 'table', 'round'],
+      [true, true, 'table', 'round'],
+      [false, false, null, 'rect'],
     ]);
     db.close();
   });

@@ -21,6 +21,7 @@ async function setup() {
     heightMm: null,
     canOverlap: false,
     floorCovering: false,
+    pieceType: null,
     shape: 'rect',
     extraWidthMm: null,
     extraDepthMm: null,

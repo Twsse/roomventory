@@ -25,6 +25,7 @@ import {
 import { AccentPicker, AppText, Button, Card, IconButton, spacing, TextField } from '@/ui';
 
 import { OverlapPicker } from './overlap-picker';
+import { PieceTypePicker } from './piece-type-picker';
 import { PositionFields } from './position-fields';
 import { ShapePicker } from './shape-picker';
 
@@ -286,6 +287,11 @@ export function PieceEditor({
           <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
         </View>
       )}
+      <PieceTypePicker
+        value={piece.pieceType}
+        name={piece.label}
+        onChange={(pieceType) => onChange({ ...piece, pieceType })}
+      />
       <OverlapPicker
         value={piece}
         onChange={({ canOverlap, floorCovering }) =>

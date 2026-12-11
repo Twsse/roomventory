@@ -14,7 +14,7 @@ import {
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
 import { nearestWallGaps, type WallGap } from '@/domain/dimensions';
-import { guessPieceType, pieceStyle } from '@/domain/piece-types';
+import { pieceStyle, resolvePieceType } from '@/domain/piece-types';
 import { pieceShade } from '@/domain/shading';
 import { floorPattern, type FloorKind } from '@/domain/floors';
 import type { Severity } from '@/domain/geometry';
@@ -559,7 +559,7 @@ function PieceShape({
   const colors = useTheme();
   const accents = useAccents();
   // The type only changes the outline treatment; see `pieceStyle`.
-  const style = pieceStyle(guessPieceType(piece.label), piece);
+  const style = pieceStyle(resolvePieceType(piece.pieceType, piece.label), piece);
   const shade = pieceShade(piece.heightMm, selected, style.fillWeight);
   // Rugs and mats lie flat: no shadow, and see-through so the floor shows.
   const shadowPx = piece.floorCovering ? 0 : shade.shadowPx * shadowScale;

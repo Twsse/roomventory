@@ -1,4 +1,5 @@
 import { toAccentName, type AccentName } from '@/domain/colors';
+import { toPieceType, type PieceType } from '@/domain/piece-types';
 import { toFootprintShape, type FootprintShape } from '@/domain/planner';
 
 import { createItem } from './items-repository';
@@ -33,6 +34,8 @@ export type LayoutPiece = {
   canOverlap: boolean;
   /** A rug or mat, drawn under every other piece. Linked pieces follow their item. */
   floorCovering: boolean;
+  /** How it's drawn; null to guess from the label. Linked pieces follow their item. */
+  pieceType: PieceType | null;
   /** Manual stacking order from moving pieces to the front or back; see `drawOrder`. */
   stackOrder: number;
   /** Rectangle, round or L; linked pieces follow their item. */
@@ -50,6 +53,7 @@ export type PieceInput = Omit<
   | 'color'
   | 'canOverlap'
   | 'floorCovering'
+  | 'pieceType'
   | 'stackOrder'
   | 'shape'
   | 'extraWidthMm'
@@ -62,6 +66,7 @@ export type PieceInput = Omit<
       | 'color'
       | 'canOverlap'
       | 'floorCovering'
+      | 'pieceType'
       | 'stackOrder'
       | 'shape'
       | 'extraWidthMm'
@@ -87,6 +92,7 @@ type PieceRow = {
   can_overlap: number;
   floor_covering: number;
   stack_order: number;
+  piece_type: string | null;
   shape: string;
   extra_width_mm: number | null;
   extra_depth_mm: number | null;
@@ -114,6 +120,7 @@ function toPiece(row: PieceRow): LayoutPiece {
     canOverlap: row.can_overlap === 1,
     floorCovering: row.floor_covering === 1,
     stackOrder: row.stack_order,
+    pieceType: toPieceType(row.piece_type),
     shape: toFootprintShape(row.shape),
     extraWidthMm: row.extra_width_mm,
     extraDepthMm: row.extra_depth_mm,
@@ -161,6 +168,7 @@ function toPieceParams(input: PieceInput) {
     input.heightMm ?? null,
     input.floorCovering ? 1 : 0,
     input.stackOrder ?? 0,
+    input.pieceType ?? null,
   ] as const;
 }
 
@@ -216,10 +224,10 @@ export async function duplicateLayout(db: Db, id: number): Promise<number> {
       `INSERT INTO layout_items
               (layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
                can_overlap, shape, extra_width_mm, extra_depth_mm, height_mm, floor_covering,
-               stack_order)
+               stack_order, piece_type)
        SELECT ?, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
               can_overlap, shape, extra_width_mm, extra_depth_mm, height_mm, floor_covering,
-              stack_order
+              stack_order, piece_type
          FROM layout_items
         WHERE layout_id = ?
         ORDER BY id`,
@@ -239,7 +247,7 @@ export async function listPieces(db: Db, layoutId: number): Promise<LayoutPiece[
   const rows = await db.getAllAsync<PieceRow>(
     `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
             can_overlap, shape, extra_width_mm, extra_depth_mm, height_mm, floor_covering,
-            stack_order
+            stack_order, piece_type
        FROM layout_items
       WHERE layout_id = ?
       ORDER BY id`,
@@ -253,8 +261,8 @@ export async function addPiece(db: Db, layoutId: number, input: PieceInput): Pro
     `INSERT INTO layout_items
             (item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color, can_overlap,
              shape, extra_width_mm, extra_depth_mm, height_mm, floor_covering, stack_order,
-             layout_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             piece_type, layout_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...toPieceParams(input),
     layoutId,
   );
@@ -267,7 +275,8 @@ export async function updatePiece(db: Db, piece: LayoutPiece): Promise<void> {
     `UPDATE layout_items
         SET item_id = ?, label = ?, width_mm = ?, depth_mm = ?, x_mm = ?, y_mm = ?,
             rotation_deg = ?, color = ?, can_overlap = ?, shape = ?, extra_width_mm = ?,
-            extra_depth_mm = ?, height_mm = ?, floor_covering = ?, stack_order = ?
+            extra_depth_mm = ?, height_mm = ?, floor_covering = ?, stack_order = ?,
+            piece_type = ?
       WHERE id = ?`,
     ...toPieceParams(piece),
     piece.id,
@@ -310,7 +319,7 @@ export async function listAllLayoutsWithPieces(db: Db): Promise<LayoutWithPieces
     db.getAllAsync<PieceRow>(
       `SELECT id, layout_id, item_id, label, width_mm, depth_mm, x_mm, y_mm, rotation_deg, color,
             can_overlap, shape, extra_width_mm, extra_depth_mm, height_mm, floor_covering,
-            stack_order
+            stack_order, piece_type
          FROM layout_items
         ORDER BY id`,
     ),
@@ -372,6 +381,7 @@ export async function savePieceAsItem(db: Db, piece: LayoutPiece, roomId: number
       heightMm: piece.heightMm,
       canOverlap: piece.canOverlap,
       floorCovering: piece.floorCovering,
+      pieceType: piece.pieceType,
       shape: piece.shape,
       extraWidthMm: piece.extraWidthMm,
       extraDepthMm: piece.extraDepthMm,

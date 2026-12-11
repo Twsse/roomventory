@@ -24,6 +24,18 @@ export const PIECE_TYPE_LABELS: Record<PieceType, string> = {
   other: 'Other',
 };
 
+/** A stored type, or null for one that's unknown or not set (guessed from the name). */
+export function toPieceType(value: string | null): PieceType | null {
+  return value !== null && (PIECE_TYPES as readonly string[]).includes(value)
+    ? (value as PieceType)
+    : null;
+}
+
+/** The type a piece is drawn as: the one chosen, or else guessed from its name. */
+export function resolvePieceType(chosen: PieceType | null | undefined, name: string): PieceType {
+  return chosen ?? guessPieceType(name);
+}
+
 /** Whole names that mean something else than their last word (a TV bench is storage). */
 const PHRASES: readonly [string, PieceType][] = [
   ['tv bench', 'storage'],

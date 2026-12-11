@@ -19,6 +19,7 @@ function item(overrides: Partial<Item>): Item {
     heightMm: null,
     canOverlap: false,
     floorCovering: false,
+    pieceType: null,
     shape: 'rect',
     extraWidthMm: null,
     extraDepthMm: null,

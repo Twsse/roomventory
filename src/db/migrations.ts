@@ -204,6 +204,14 @@ export const migrations: readonly string[] = [
   ALTER TABLE layout_items ADD COLUMN floor_covering INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE layout_items ADD COLUMN stack_order INTEGER NOT NULL DEFAULT 0;
   `,
+  // 14: a piece type (seating, table…) that only changes how pieces are drawn; null means
+  // guessed from the name
+  `
+  ALTER TABLE items ADD COLUMN piece_type TEXT
+    CHECK (piece_type IS NULL OR piece_type IN ('seating', 'table', 'bed', 'storage', 'decor', 'other'));
+  ALTER TABLE layout_items ADD COLUMN piece_type TEXT
+    CHECK (piece_type IS NULL OR piece_type IN ('seating', 'table', 'bed', 'storage', 'decor', 'other'));
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

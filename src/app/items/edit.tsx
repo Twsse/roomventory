@@ -5,10 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { useDb } from '@/db/database-provider';
 import { createItem, getItem, updateItem, type Item } from '@/db/items-repository';
 import { listRooms, type RoomSummary } from '@/db/rooms-repository';
+import type { PieceType } from '@/domain/piece-types';
 import type { FootprintShape } from '@/domain/planner';
 import { parseTags } from '@/domain/tags';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
 import { OverlapPicker } from '@/features/planner/overlap-picker';
+import { PieceTypePicker } from '@/features/planner/piece-type-picker';
 import { ShapePicker } from '@/features/planner/shape-picker';
 import { useSettings } from '@/features/settings/settings-context';
 import {
@@ -49,6 +51,7 @@ export default function EditItemScreen() {
   const [notes, setNotes] = useState('');
   const [canOverlap, setCanOverlap] = useState(false);
   const [floorCovering, setFloorCovering] = useState(false);
+  const [pieceType, setPieceType] = useState<PieceType | null>(null);
   const [shape, setShape] = useState<FootprintShape>('rect');
   const [extraWidth, setExtraWidth] = useState('');
   const [extraDepth, setExtraDepth] = useState('');
@@ -78,6 +81,7 @@ export default function EditItemScreen() {
         setNotes(item.notes);
         setCanOverlap(item.canOverlap);
         setFloorCovering(item.floorCovering);
+        setPieceType(item.pieceType);
         setShape(item.shape);
         setExtraWidth(lengthText(item.extraWidthMm, units));
         setExtraDepth(lengthText(item.extraDepthMm, units));
@@ -143,6 +147,7 @@ export default function EditItemScreen() {
       heightMm: parsed.heightMm.mm,
       canOverlap,
       floorCovering,
+      pieceType,
       shape,
       extraWidthMm: isL ? parsedExtra.width.mm : null,
       extraDepthMm: isL ? parsedExtra.depth.mm : null,
@@ -246,6 +251,7 @@ export default function EditItemScreen() {
         ) : null}
       </Card>
       <Card>
+        <PieceTypePicker value={pieceType} name={name} onChange={setPieceType} />
         <OverlapPicker
           value={{ canOverlap, floorCovering }}
           onChange={(next) => {

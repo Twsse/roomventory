@@ -51,6 +51,7 @@ import {
   type MeasureFrom,
   type RoomSize,
 } from '@/domain/planner';
+import type { PieceType } from '@/domain/piece-types';
 import { nextStackOrder, restack, type StackMove } from '@/domain/stacking';
 import { formatDimensions, formatLength } from '@/domain/units';
 import { AddPieceForm } from '@/features/planner/add-piece-form';
@@ -299,12 +300,13 @@ export default function LayoutEditorScreen() {
   async function savePiece(next: LayoutPiece) {
     const { itemId } = next;
     const previous = pieces.find((piece) => piece.id === next.id);
-    const { canOverlap, floorCovering, shape, extraWidthMm, extraDepthMm } = next;
+    const { canOverlap, floorCovering, pieceType, shape, extraWidthMm, extraDepthMm } = next;
     if (
       itemId !== null &&
       previous &&
       (previous.canOverlap !== canOverlap ||
         previous.floorCovering !== floorCovering ||
+        previous.pieceType !== pieceType ||
         previous.shape !== shape ||
         previous.extraWidthMm !== extraWidthMm ||
         previous.extraDepthMm !== extraDepthMm)
@@ -315,13 +317,22 @@ export default function LayoutEditorScreen() {
           piece.id === next.id
             ? next
             : piece.itemId === itemId
-              ? { ...piece, canOverlap, floorCovering, shape, extraWidthMm, extraDepthMm }
+              ? {
+                  ...piece,
+                  canOverlap,
+                  floorCovering,
+                  pieceType,
+                  shape,
+                  extraWidthMm,
+                  extraDepthMm,
+                }
               : piece,
         ),
       );
       await setItemPlanOptions(db, itemId, {
         canOverlap,
         floorCovering,
+        pieceType,
         shape,
         extraWidthMm,
         extraDepthMm,
@@ -363,6 +374,7 @@ export default function LayoutEditorScreen() {
       color: piece.color ?? null,
       canOverlap: piece.canOverlap ?? false,
       floorCovering: piece.floorCovering ?? false,
+      pieceType: piece.pieceType ?? null,
       // New pieces go on top once the layout has a manual order.
       stackOrder: nextStackOrder(pieces),
       shape: piece.shape ?? 'rect',
@@ -383,6 +395,7 @@ export default function LayoutEditorScreen() {
     depthMm: number;
     canOverlap?: boolean;
     floorCovering?: boolean;
+    pieceType?: PieceType | null;
     shape?: FootprintShape;
     extraWidthMm?: number | null;
     extraDepthMm?: number | null;
@@ -526,6 +539,7 @@ export default function LayoutEditorScreen() {
             depthMm: item.depthMm,
             canOverlap: item.canOverlap,
             floorCovering: item.floorCovering,
+            pieceType: item.pieceType,
             shape: item.shape,
             extraWidthMm: item.extraWidthMm,
             extraDepthMm: item.extraDepthMm,

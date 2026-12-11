@@ -1,4 +1,10 @@
-import { guessPieceType, PIECE_TYPES, pieceStyle } from './piece-types';
+import {
+  guessPieceType,
+  PIECE_TYPES,
+  pieceStyle,
+  resolvePieceType,
+  toPieceType,
+} from './piece-types';
 
 describe('guessPieceType', () => {
   it.each([
@@ -42,5 +48,19 @@ describe('pieceStyle', () => {
     expect(pieceStyle('seating', sofa).backBandMm).toBe(180);
     expect(pieceStyle('seating', { widthMm: 500, depthMm: 200 }).backBandMm).toBe(60);
     expect(pieceStyle('bed', { widthMm: 1600, depthMm: 2000 }).backBandMm).toBe(100);
+  });
+});
+
+describe('stored types', () => {
+  it('reads known types and treats anything else as not set', () => {
+    expect(toPieceType('bed')).toBe('bed');
+    expect(toPieceType('throne')).toBeNull();
+    expect(toPieceType(null)).toBeNull();
+  });
+
+  it('uses the chosen type, or else guesses from the name', () => {
+    expect(resolvePieceType('storage', 'TV bench')).toBe('storage');
+    expect(resolvePieceType('seating', 'Bed')).toBe('seating');
+    expect(resolvePieceType(null, 'Bed')).toBe('bed');
   });
 });
