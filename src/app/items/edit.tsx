@@ -8,6 +8,7 @@ import { listRooms, type RoomSummary } from '@/db/rooms-repository';
 import type { FootprintShape } from '@/domain/planner';
 import { parseTags } from '@/domain/tags';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
+import { OverlapPicker } from '@/features/planner/overlap-picker';
 import { ShapePicker } from '@/features/planner/shape-picker';
 import { useSettings } from '@/features/settings/settings-context';
 import {
@@ -19,7 +20,6 @@ import {
   Screen,
   spacing,
   TextField,
-  ToggleRow,
   useBreakpoint,
 } from '@/ui';
 
@@ -246,22 +246,11 @@ export default function EditItemScreen() {
         ) : null}
       </Card>
       <Card>
-        <ToggleRow
-          label="Can overlap other pieces"
-          description="For chairs that slide under a table. Drawn underneath and never flagged as overlapping."
-          value={canOverlap}
-          onValueChange={(value) => {
-            setCanOverlap(value);
-            if (!value) setFloorCovering(false);
-          }}
-        />
-        <ToggleRow
-          label="Floor covering"
-          description="For rugs and mats. Always drawn under every other piece, and can overlap them."
-          value={floorCovering}
-          onValueChange={(value) => {
-            setFloorCovering(value);
-            if (value) setCanOverlap(true);
+        <OverlapPicker
+          value={{ canOverlap, floorCovering }}
+          onChange={(next) => {
+            setCanOverlap(next.canOverlap);
+            setFloorCovering(next.floorCovering);
           }}
         />
       </Card>

@@ -22,17 +22,9 @@ import {
   readLength,
   type UnitSystem,
 } from '@/domain/units';
-import {
-  AccentPicker,
-  AppText,
-  Button,
-  Card,
-  IconButton,
-  spacing,
-  TextField,
-  ToggleRow,
-} from '@/ui';
+import { AccentPicker, AppText, Button, Card, IconButton, spacing, TextField } from '@/ui';
 
+import { OverlapPicker } from './overlap-picker';
 import { PositionFields } from './position-fields';
 import { ShapePicker } from './shape-picker';
 
@@ -294,20 +286,10 @@ export function PieceEditor({
           <Button label="Edit furniture" variant="secondary" onPress={() => onEditItem(itemId)} />
         </View>
       )}
-      <ToggleRow
-        label="Can overlap other pieces"
-        description="For chairs that slide under a table. Drawn underneath and never flagged as overlapping."
-        value={piece.canOverlap}
-        onValueChange={(canOverlap) =>
-          onChange({ ...piece, canOverlap, floorCovering: canOverlap && piece.floorCovering })
-        }
-      />
-      <ToggleRow
-        label="Floor covering"
-        description="For rugs and mats. Always drawn under every other piece, and can overlap them."
-        value={piece.floorCovering}
-        onValueChange={(floorCovering) =>
-          onChange({ ...piece, floorCovering, canOverlap: floorCovering || piece.canOverlap })
+      <OverlapPicker
+        value={piece}
+        onChange={({ canOverlap, floorCovering }) =>
+          onChange({ ...piece, canOverlap, floorCovering })
         }
       />
       <View style={styles.field}>
