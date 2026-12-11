@@ -23,18 +23,19 @@ export function heightLevel(heightMm: number | null): number {
 }
 
 /**
- * The piece's fill opacity and shadow offset (in pixels, at editor size): 0.05 for a rug
- * up to 0.45 for a wardrobe, plus 0.2 when selected; shadows up to MAX_SHADOW_PX, in half
- * pixels.
+ * The piece's fill opacity and shadow offset (in pixels, at editor size): 0.15 for a rug
+ * up to 0.5 for a wardrobe, plus 0.2 when selected; shadows up to MAX_SHADOW_PX, in half
+ * pixels. `fillWeight` (from the piece type) scales the height part of the fill.
  */
 export function pieceShade(
   heightMm: number | null,
   selected: boolean,
+  fillWeight = 1,
 ): { fillOpacity: number; shadowPx: number } {
   const level = heightLevel(heightMm);
   const flat = heightMm !== null && heightMm > 0 && heightMm < FLAT_HEIGHT_MM;
   return {
-    fillOpacity: Math.round((0.05 + 0.4 * level + (selected ? 0.2 : 0)) * 100) / 100,
+    fillOpacity: Math.round((0.15 + 0.35 * level * fillWeight + (selected ? 0.2 : 0)) * 100) / 100,
     shadowPx: flat ? 0 : Math.round(level * MAX_SHADOW_PX * 2) / 2,
   };
 }

@@ -14,6 +14,7 @@ import {
 import type { LayoutPiece } from '@/db/layouts-repository';
 import { fixtureDrawOrder, fixtureName, type Fixture } from '@/domain/fixtures';
 import { nearestWallGaps, type WallGap } from '@/domain/dimensions';
+import { guessPieceType, pieceStyle } from '@/domain/piece-types';
 import { pieceShade } from '@/domain/shading';
 import { floorPattern, type FloorKind } from '@/domain/floors';
 import type { Severity } from '@/domain/geometry';
@@ -22,6 +23,7 @@ import {
   bodyOffset,
   drawOrder,
   fitScale,
+  footprintBox,
   isLShaped,
   lOutline,
   pieceBounds,
@@ -207,6 +209,28 @@ export function PlanDrawing({
       </G>
     </Svg>
   );
+}
+
+/**
+ * A band of height `h` along the top (back) edge of a `w` × `d` rectangle centred on the
+ * origin, with the rectangle's top corners rounded by `r`.
+ */
+function bandPath(w: number, d: number, h: number, r: number): string {
+  const x0 = -w / 2;
+  const x1 = w / 2;
+  const y0 = -d / 2;
+  const y1 = y0 + h;
+  // Keep the corner arcs inside the band; below them the sides are straight.
+  const rr = Math.min(r, h, w / 2);
+  return [
+    `M ${x0} ${y1}`,
+    `L ${x0} ${y0 + rr}`,
+    `A ${rr} ${rr} 0 0 1 ${x0 + rr} ${y0}`,
+    `L ${x1 - rr} ${y0}`,
+    `A ${rr} ${rr} 0 0 1 ${x1} ${y0 + rr}`,
+    `L ${x1} ${y1}`,
+    'Z',
+  ].join(' ');
 }
 
 /** The walls as a band around the room: the outer outline with the room cut out. */
@@ -534,8 +558,11 @@ function PieceShape({
 }) {
   const colors = useTheme();
   const accents = useAccents();
-  const shade = pieceShade(piece.heightMm, selected);
-  const shadowPx = shade.shadowPx * shadowScale;
+  // The type only changes the outline treatment; see `pieceStyle`.
+  const style = pieceStyle(guessPieceType(piece.label), piece);
+  const shade = pieceShade(piece.heightMm, selected, style.fillWeight);
+  // Rugs and mats lie flat: no shadow, and see-through so the floor shows.
+  const shadowPx = piece.floorCovering ? 0 : shade.shadowPx * shadowScale;
   // Problems override the piece's own colour, so warnings always read the same.
   const tint =
     severity === 'error'
@@ -562,10 +589,13 @@ function PieceShape({
     fill: tint,
     fillOpacity: shade.fillOpacity,
     stroke: tint,
-    strokeWidth: selected ? 2.5 : oneOff ? 1.5 : 1,
+    strokeWidth: (selected ? 2.5 : oneOff ? 1.5 : 1) * style.strokeWeight,
     strokeDasharray: oneOff ? '5 3' : undefined,
   };
   const shadowStyle = { fill: colors.planShadow, stroke: 'none' };
+  // An opaque base under the tint, so pieces read solid and their own shadow (or what they
+  // stand on) doesn't show through. Floor coverings stay see-through.
+  const baseStyle = { fill: colors.surface, stroke: 'none' };
   const toPx = (list: Point[]) => list.map((p) => `${p.x * scale},${p.y * scale}`).join(' ');
   const rad = (piece.rotationDeg * Math.PI) / 180;
   // An L's label sits on its body, not on the extra part.
@@ -573,13 +603,41 @@ function PieceShape({
   const labelX = piece.xMm - labelOffset * Math.sin(rad);
   const labelY = piece.yMm + labelOffset * Math.cos(rad);
 
+  const corner = style.cornerMm * scale;
+  const band = Math.min(style.backBandMm, piece.depthMm) * scale;
+  // A backrest or headboard: a stronger band along the back edge, rounded like the piece.
+  const backBand =
+    band > 0 && piece.shape !== 'round' ? (
+      <Path
+        d={
+          lShaped
+            ? // An L's back edge is the top of its whole footprint, body and extra part.
+              bandPath(width, footprintBox(piece).depthMm * scale, band, 0)
+            : bandPath(width, depth, band, corner)
+        }
+        fill={tint}
+        fillOpacity={Math.min(outline.fillOpacity + 0.3, 1)}
+        stroke="none"
+      />
+    ) : null;
+
   // The plain outline in a given style; the shadow is the same shape, flat and offset.
-  function silhouette(style: typeof outline | typeof shadowStyle) {
+  function silhouette(paint: typeof outline | typeof shadowStyle) {
     if (piece.shape === 'round') {
-      return <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...style} />;
+      return <Ellipse cx={0} cy={0} rx={width / 2} ry={depth / 2} {...paint} />;
     }
-    if (lShaped) return <Polygon points={toPx(lOutline(piece).outline)} {...style} />;
-    return <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...style} />;
+    if (lShaped) return <Polygon points={toPx(lOutline(piece).outline)} {...paint} />;
+    return (
+      <Rect
+        x={-width / 2}
+        y={-depth / 2}
+        width={width}
+        height={depth}
+        rx={corner}
+        ry={corner}
+        {...paint}
+      />
+    );
   }
 
   let body;
@@ -591,23 +649,29 @@ function PieceShape({
     body = (
       <>
         <Polygon points={toPx(points)} {...outline} />
+        {backBand}
         {/* The thicker inside edges mark the front, so turns are visible. */}
-        <Polyline points={toPx(front)} fill="none" stroke={tint} strokeWidth={3} />
+        {style.frontEdge ? (
+          <Polyline points={toPx(front)} fill="none" stroke={tint} strokeWidth={3} />
+        ) : null}
       </>
     );
   } else {
     body = (
       <>
-        <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...outline} />
-        {/* The thicker edge marks the front, so 180° turns are visible. */}
-        <Line
-          x1={-width / 2}
-          y1={depth / 2}
-          x2={width / 2}
-          y2={depth / 2}
-          stroke={tint}
-          strokeWidth={3}
-        />
+        {silhouette(outline)}
+        {backBand}
+        {/* The thicker edge (or the back band) marks the front, so 180° turns are visible. */}
+        {style.frontEdge ? (
+          <Line
+            x1={-width / 2 + corner}
+            y1={depth / 2}
+            x2={width / 2 - corner}
+            y2={depth / 2}
+            stroke={tint}
+            strokeWidth={3}
+          />
+        ) : null}
       </>
     );
   }
@@ -623,7 +687,10 @@ function PieceShape({
           {silhouette(shadowStyle)}
         </G>
       ) : null}
-      <G transform={`translate(${x} ${y}) rotate(${piece.rotationDeg})`}>{body}</G>
+      <G transform={`translate(${x} ${y}) rotate(${piece.rotationDeg})`}>
+        {piece.floorCovering ? null : silhouette(baseStyle)}
+        {body}
+      </G>
       {showLabel ? (
         // Drawn unrotated, so labels stay readable whichever way the piece faces.
         <SvgText

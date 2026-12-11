@@ -5,9 +5,9 @@ describe('pieceShade', () => {
     const rug = pieceShade(10, false);
     const bench = pieceShade(450, false);
     const wardrobe = pieceShade(2100, false);
-    expect(rug).toEqual({ fillOpacity: 0.05, shadowPx: 0 });
+    expect(rug).toEqual({ fillOpacity: 0.15, shadowPx: 0 });
     expect(bench.fillOpacity).toBeGreaterThan(rug.fillOpacity);
-    expect(wardrobe).toEqual({ fillOpacity: 0.45, shadowPx: 8 });
+    expect(wardrobe).toEqual({ fillOpacity: 0.5, shadowPx: 8 });
     expect(bench.shadowPx).toBeLessThan(wardrobe.shadowPx);
   });
 
