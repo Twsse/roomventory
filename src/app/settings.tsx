@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 
 import { useDb } from '@/db/database-provider';
 import { getSchemaVersion } from '@/db/migrations';
+import { BackupCard } from '@/features/backup/backup-card';
 import type { UnitSystem } from '@/domain/units';
 import { formatLength } from '@/domain/units';
 import { useSettings } from '@/features/settings/settings-context';
 import { AppText, Card, Screen, SegmentedControl } from '@/ui';
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
 
 const unitOptions = [
   { value: 'metric', label: 'Metric' },
@@ -34,6 +37,7 @@ export default function SettingsScreen() {
           Example: a 2 m sofa is shown as {formatLength(2000, settings.units)}.
         </AppText>
       </Card>
+      <BackupCard />
       <Card>
         <AppText variant="heading">About</AppText>
         <AppText muted>All data is stored on this device. No account or internet needed.</AppText>

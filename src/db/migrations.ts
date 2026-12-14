@@ -148,6 +148,75 @@ export const migrations: readonly string[] = [
     WHEN 0 THEN 'terracotta' WHEN 1 THEN 'ochre' WHEN 2 THEN 'sage' WHEN 3 THEN 'teal'
     WHEN 4 THEN 'blue' WHEN 5 THEN 'plum' WHEN 6 THEN 'rose' ELSE 'walnut' END;
   `,
+  // 7: furniture that may overlap other pieces (rugs, chairs under a table), copied to pieces
+  `
+  ALTER TABLE items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN can_overlap INTEGER NOT NULL DEFAULT 0;
+  `,
+  // 8: round and L-shaped furniture, with the L's arm thickness (null: half the shorter side)
+  `
+  ALTER TABLE items ADD COLUMN shape TEXT NOT NULL DEFAULT 'rect'
+    CHECK (shape IN ('rect', 'round', 'l-left', 'l-right'));
+  ALTER TABLE items ADD COLUMN arm_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN shape TEXT NOT NULL DEFAULT 'rect'
+    CHECK (shape IN ('rect', 'round', 'l-left', 'l-right'));
+  ALTER TABLE layout_items ADD COLUMN arm_mm INTEGER;
+  `,
+  // 9: L shapes became a body plus an extra part (e.g. a chaise); arm_mm is no longer used
+  `
+  ALTER TABLE items ADD COLUMN extra_width_mm INTEGER;
+  ALTER TABLE items ADD COLUMN extra_depth_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN extra_width_mm INTEGER;
+  ALTER TABLE layout_items ADD COLUMN extra_depth_mm INTEGER;
+  `,
+  // 10: built-in fixtures (counters, sinks, toilets…), stored per room like doors and windows
+  `
+  CREATE TABLE room_fixtures (
+    id INTEGER PRIMARY KEY NOT NULL,
+    room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN
+      ('counter', 'sink', 'stove', 'fridge', 'toilet', 'washbasin', 'bathtub', 'shower', 'other')),
+    label TEXT,
+    x_mm INTEGER NOT NULL,
+    y_mm INTEGER NOT NULL,
+    width_mm INTEGER NOT NULL,
+    depth_mm INTEGER NOT NULL,
+    rotation_deg REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX room_fixtures_room_id ON room_fixtures(room_id);
+  `,
+  // 11: a floor finish per room, drawn under its layouts
+  `
+  ALTER TABLE rooms ADD COLUMN floor TEXT NOT NULL DEFAULT 'plain'
+    CHECK (floor IN ('plain', 'wood', 'tiles', 'carpet', 'stone'));
+  `,
+  // 12: a height per piece (for shading), copied from the furniture for pieces placed from it
+  `
+  ALTER TABLE layout_items ADD COLUMN height_mm INTEGER;
+  UPDATE layout_items
+     SET height_mm = (SELECT NULLIF(i.height_mm, 0) FROM items i WHERE i.id = layout_items.item_id)
+   WHERE item_id IS NOT NULL;
+  `,
+  // 13: floor coverings (rugs, mats) that always lie under everything, and a manual stacking
+  // order per piece (0 everywhere until the user moves a piece to the front or back)
+  `
+  ALTER TABLE items ADD COLUMN floor_covering INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN floor_covering INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN stack_order INTEGER NOT NULL DEFAULT 0;
+  `,
+  // 14: a piece type (seating, table…) that only changes how pieces are drawn; null means
+  // guessed from the name
+  `
+  ALTER TABLE items ADD COLUMN piece_type TEXT
+    CHECK (piece_type IS NULL OR piece_type IN ('seating', 'table', 'bed', 'storage', 'decor', 'other'));
+  ALTER TABLE layout_items ADD COLUMN piece_type TEXT
+    CHECK (piece_type IS NULL OR piece_type IN ('seating', 'table', 'bed', 'storage', 'decor', 'other'));
+  `,
+  // 15: pieces that sit on top of others (a lamp on a table), the opposite of sliding under
+  `
+  ALTER TABLE items ADD COLUMN on_top INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE layout_items ADD COLUMN on_top INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

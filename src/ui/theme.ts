@@ -3,45 +3,75 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 import type { AccentName } from '@/domain/colors';
+import type { FloorKind } from '@/domain/floors';
 
 export { accentLabel, accentNames, type AccentName } from '@/domain/colors';
 
 export const palette = {
   light: {
-    background: '#F6F3EE',
-    surface: '#FFFDFA',
-    surfaceMuted: '#EEE9E1',
-    border: '#DED7CC',
+    /**
+     * Sunset: a peach-sand ground with a faint seigaiha (wave) pattern under a soft glow
+     * (rose at the top, gold at the bottom), peach-paper cards and bars, a sunset-coral
+     * accent and sumi-ink text.
+     */
+    background: '#F4DCC6',
+    /** The lines of the background's wave pattern: barely darker than the background. */
+    backgroundPattern: '#EACAAE',
+    /** The glow over the background, top and bottom; see `WaveBackdrop`. */
+    glowTop: 'rgba(226, 140, 128, 0.28)',
+    glowBottom: 'rgba(240, 186, 106, 0.24)',
+    /** The header and tab bar: a lighter tone of the background. */
+    bar: '#FAEADB',
+    surface: '#FDF3E9',
+    surfaceMuted: '#F6E4D3',
+    border: '#EBD3BE',
     /** Outlines that must stay visible (input fields): at least 3:1 against surfaces. */
-    inputBorder: '#948A7E',
-    text: '#2A2520',
-    textMuted: '#6F665C',
-    primary: '#3B6A57',
+    inputBorder: '#8F7C69',
+    text: '#2B211B',
+    textMuted: '#634F40',
+    primary: '#BD4B2E',
     primaryText: '#FFFFFF',
-    primaryMuted: '#E2ECE5',
-    danger: '#B3261E',
-    warning: '#A86400',
+    primaryMuted: '#F8D9CB',
+    /** The knob of a switch that is on: light, so it shows on the primary track in both modes. */
+    switchKnob: '#FFFFFF',
+    /** Crimson rather than orange-red, so errors stand apart from the persimmon accent. */
+    danger: '#AE2335',
+    /** Mustard rather than amber, for the same reason. */
+    warning: '#946C00',
     /** Cards rely on their shadow in light mode, so the outline is barely there. */
-    cardBorder: '#ECE6DC',
-    cardShadow: '0px 1px 2px rgba(42, 37, 32, 0.05), 0px 6px 16px rgba(42, 37, 32, 0.07)',
+    cardBorder: '#F0DCC9',
+    cardShadow: '0px 1px 2px rgba(88, 52, 28, 0.08), 0px 6px 16px rgba(88, 52, 28, 0.1)',
+    /** Shadows under taller pieces in the room planner. */
+    planShadow: 'rgba(43, 33, 27, 0.25)',
   },
   dark: {
-    background: '#161412',
-    surface: '#201D1A',
-    surfaceMuted: '#2B2723',
-    border: '#3A3530',
+    /** Indigo ink (ai-zome) rather than brown, with the persimmon accent warm against it. */
+    background: '#232831',
+    backgroundPattern: '#2A303A',
+    /** No glow at night. */
+    glowTop: 'rgba(0, 0, 0, 0)',
+    glowBottom: 'rgba(0, 0, 0, 0)',
+    bar: '#2D333D',
+    surface: '#2D333D',
+    surfaceMuted: '#373E4A',
+    border: '#454D5A',
     /** Outlines that must stay visible (input fields): at least 3:1 against surfaces. */
-    inputBorder: '#756C63',
-    text: '#EFEAE3',
-    textMuted: '#A89F94',
-    primary: '#7DB59E',
-    primaryText: '#10201A',
-    primaryMuted: '#22332B',
-    danger: '#F2867F',
-    warning: '#F0B357',
+    inputBorder: '#7C8594',
+    text: '#F2ECE4',
+    textMuted: '#AEB4BE',
+    /** The same sunset coral, lightened to stay warm against the indigo. */
+    primary: '#F39A78',
+    primaryText: '#2A140A',
+    primaryMuted: '#4A3130',
+    /** The knob of a switch that is on: light, so it shows on the primary track in both modes. */
+    switchKnob: '#F2ECE4',
+    danger: '#F28A8F',
+    warning: '#E8C15A',
     /** Shadows barely show on dark backgrounds, so dark cards keep a visible outline. */
-    cardBorder: '#3A3530',
-    cardShadow: '0px 1px 2px rgba(0, 0, 0, 0.35), 0px 6px 16px rgba(0, 0, 0, 0.25)',
+    cardBorder: '#454D5A',
+    cardShadow: '0px 1px 2px rgba(0, 0, 0, 0.3), 0px 6px 16px rgba(0, 0, 0, 0.2)',
+    /** Shadows under taller pieces in the room planner. */
+    planShadow: 'rgba(0, 0, 0, 0.5)',
   },
 } as const;
 
@@ -76,6 +106,29 @@ export const accents = {
     walnut: { base: '#C29E7D', soft: '#32291F' },
   },
 } as const satisfies Record<'light' | 'dark', Record<AccentName, AccentColor>>;
+
+/**
+ * Floor finishes in the room planner: a flat tint, and the colour of its plank or tile
+ * lines. Kept close to the surface colour so furniture and the grid stay in front.
+ */
+export type FloorColor = { fill: string; line: string };
+
+export const floors = {
+  light: {
+    plain: { fill: '#FDF3E9', line: '#FDF3E9' },
+    wood: { fill: '#F6EDE0', line: '#DCC9AE' },
+    tiles: { fill: '#F4F2EE', line: '#D6D0C6' },
+    carpet: { fill: '#F0EAE3', line: '#F0EAE3' },
+    stone: { fill: '#ECEEEE', line: '#ECEEEE' },
+  },
+  dark: {
+    plain: { fill: '#2D333D', line: '#2D333D' },
+    wood: { fill: '#352D26', line: '#4A3E32' },
+    tiles: { fill: '#30353E', line: '#434A55' },
+    carpet: { fill: '#332F36', line: '#332F36' },
+    stone: { fill: '#2E3439', line: '#2E3439' },
+  },
+} as const satisfies Record<'light' | 'dark', Record<FloorKind, FloorColor>>;
 
 export const spacing = {
   xs: 4,

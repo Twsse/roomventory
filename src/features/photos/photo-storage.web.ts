@@ -18,3 +18,12 @@ export function resolvePhotoUri(stored: string): string {
 export function deletePhotoFile(_stored: string): void {}
 
 export function deleteUnreferencedPhotoFiles(_referenced: Set<string>): void {}
+
+/** Web already stores photos as data URIs, so backups use them as they are. */
+export async function photoToDataUri(stored: string): Promise<string> {
+  return stored;
+}
+
+export async function photoFromDataUri(dataUri: string): Promise<string> {
+  return dataUri;
+}

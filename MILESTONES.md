@@ -67,19 +67,29 @@
 
 ## 7. Planner visuals
 
-- [ ] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
-- [ ] Top-down furniture symbols (bed, sofa, table with chairs, desk…), chosen per item, rectangle fallback
-- [ ] Dimension lines to the nearest walls while dragging
-- [ ] Floor texture per room (wood, tile, carpet)
-- [ ] Pinch to zoom and pan on the canvas
+- [x] Colour per piece (uses `layout_items.color`); one-off pieces styled distinctly
+- [x] "Can overlap" setting: such pieces are drawn underneath and left out of overlap warnings (rugs, chairs under tables)
+- [x] Piece shapes: rectangle, round (tables, plants, lamps) and L-shaped (corner sofas, corner desks)
+- [x] Fixtures: built-in counters, stove, sink, toilet, bathtub along walls, shown in every layout
+- [x] Dimension lines to the nearest walls while dragging
+- [x] Floor texture per room: flat tint plus at most one faint real-size line pattern (plain, wood, tiles, carpet, stone)
+- [x] Height shading: taller pieces get a stronger fill and a soft shadow (from `height_mm`)
+- [x] Stacking: "Floor covering" setting keeps rugs and mats under everything; To back / Backward / Forward / To front buttons move a piece over or under the others
+- [x] Piece types (seating, table, bed, storage, decor, other), guessed from the name and editable; each type only changes the outline (corners, fill weight, back edge), so every piece is styled
+- [x] Pinch to zoom and pan on the canvas
+- [x] Overlap choice per piece: No / Under / On top / Floor, so a lamp can sit on a table without changing the table
+- [x] Decor pieces: soft lobed edge when round, plus an inner ring and centre (or an inset frame line when square)
+- [x] Rotation text field removed; the quick turns and the angle in the header cover it
+- [x] Warm palette: sunset light mode (peach-sand ground, seigaiha wave pattern under a rose-to-gold glow, peach header/tab bar and cards, sunset-coral accent); indigo-ink dark mode; crimson errors and mustard warnings
+- [x] Stronger piece fills (desks, decor and rugs read solid; rugs no longer see-through)
 
 ## 8. Reliability, backup/export and tests
 
-- [ ] JSON export/import of furniture, lists and photos, validated with zod
-- [ ] Schema-version check on import
-- [ ] Error boundary and friendly error states
-- [ ] Repository tests for rooms, furniture, lists, layouts
-- [ ] Component tests for key forms
+- [x] JSON export/import of furniture, lists and photos, validated with zod (Settings → Backup; full backup, restore replaces everything)
+- [x] Schema-version check on import (newer backups refused, older ones filled in with defaults)
+- [x] Error boundary and friendly error states (app-wide and per-screen boundaries; failed loads go to the boundary; failed form saves show an alert)
+- [x] Repository tests for rooms, furniture, lists, layouts (gaps filled: missing records, rejected input, settings)
+- [x] Component tests for key forms (furniture, room, list and entry forms against an in-memory database)
 - [ ] Optional: Maestro smoke flow
 
 ## 9. Portfolio polish and documentation
@@ -88,6 +98,8 @@
 - [ ] `docs/ARCHITECTURE.md`
 - [ ] App icon and splash screen
 - [ ] Accessibility pass
+- [ ] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
+- [ ] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app
 
 ## Later ideas
 

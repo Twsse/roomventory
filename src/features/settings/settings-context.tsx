@@ -18,6 +18,8 @@ import {
 type SettingsContextValue = {
   settings: Settings;
   updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>;
+  /** Reads the settings again, after a backup restore replaced them. */
+  reloadSettings: () => Promise<void>;
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -25,6 +27,8 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: PropsWithChildren) {
   const db = useDb();
   const [settings, setSettings] = useState<Settings>(defaultSettings);
+
+  const reloadSettings = useCallback(async () => setSettings(await loadSettings(db)), [db]);
 
   useEffect(() => {
     loadSettings(db).then(setSettings);
@@ -39,7 +43,7 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   );
 
   return (
-    <SettingsContext.Provider value={{ settings, updateSetting }}>
+    <SettingsContext.Provider value={{ settings, updateSetting, reloadSettings }}>
       {children}
     </SettingsContext.Provider>
   );

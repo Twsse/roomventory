@@ -13,6 +13,7 @@ import {
 } from '@/db/lists-repository';
 import { listRooms, type RoomSummary } from '@/db/rooms-repository';
 import type { EntryField } from '@/domain/entry-fields';
+import { useAsyncError } from '@/features/errors/use-async-error';
 import {
   AppText,
   Button,
@@ -23,13 +24,17 @@ import {
   Screen,
   spacing,
   TextField,
+  showError,
 } from '@/ui';
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
 
 /** A field row being edited; `key` keeps React rows stable while rows are added/removed. */
 type FieldRow = EntryField & { key: number };
 
 export default function EditEntryScreen() {
   const db = useDb();
+  const fail = useAsyncError();
   const params = useLocalSearchParams<{ id?: string; listId?: string }>();
   const id = params.id ? Number(params.id) : null;
 
@@ -81,13 +86,13 @@ export default function EditEntryScreen() {
         setFields(blankRows(labels.length > 0 ? labels : ['']));
       }
       setLoaded(true);
-    })();
+    })().catch(fail);
     return () => {
       active = false;
     };
     // Load once per entry; params.listId only seeds a new entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, id]);
+  }, [db, id, fail]);
 
   if (!loaded) return null;
   if (!found || lists.length === 0) {
@@ -146,6 +151,8 @@ export default function EditEntryScreen() {
         await updateEntry(db, id, input);
         router.back();
       }
+    } catch (error) {
+      showError('Could not save entry', error);
     } finally {
       setSaving(false);
     }

@@ -12,6 +12,8 @@ import { searchHome, type SearchScope } from '@/features/search/search';
 import { useSettings } from '@/features/settings/settings-context';
 import { AppText, Card, ChipSelect, EmptyState, ListRow, Screen, TextField } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 /** Chip values for the scope filter: a list is chosen by its id. */
 type ScopeValue = 'all' | 'furniture' | number;
 

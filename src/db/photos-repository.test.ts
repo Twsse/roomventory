@@ -19,6 +19,12 @@ async function setup() {
     widthMm: null,
     depthMm: null,
     heightMm: null,
+    canOverlap: false,
+    floorCovering: false,
+    pieceType: null,
+    shape: 'rect',
+    extraWidthMm: null,
+    extraDepthMm: null,
   });
   const listId = await createList(db, 'Tech');
   const entryId = await createEntry(db, {

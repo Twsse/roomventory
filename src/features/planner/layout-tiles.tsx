@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { LayoutWithPieces } from '@/db/layouts-repository';
+import type { Fixture } from '@/domain/fixtures';
+import type { FloorKind } from '@/domain/floors';
 import type { Opening } from '@/domain/openings';
 import type { RoomSize } from '@/domain/planner';
 import { AppText, radius, ScalePressable, spacing, useTheme, type AccentColor } from '@/ui';
@@ -59,12 +61,16 @@ export function LayoutTile({
   layout,
   room,
   openings,
+  fixtures,
+  floor,
   tint,
   onPress,
 }: {
   layout: LayoutWithPieces;
   room: RoomSize;
   openings?: readonly Opening[];
+  fixtures?: readonly Fixture[];
+  floor?: FloorKind;
   /** The room's colour: a border in its full colour around a soft tint. */
   tint?: AccentColor;
   onPress: () => void;
@@ -79,6 +85,8 @@ export function LayoutTile({
         room={room}
         pieces={layout.pieces}
         openings={openings}
+        fixtures={fixtures}
+        floor={floor}
         size={THUMBNAIL}
         padding={spacing.sm}
         wallPx={WALL_PX.thumbnail}

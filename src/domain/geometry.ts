@@ -1,30 +1,30 @@
 /**
  * Collision and clearance checks for the room planner, all in millimetres. Pieces are
- * rotated rectangles (see `planner.ts` for the coordinate system).
+ * rotated rectangles, ellipses or L shapes (see `planner.ts` for the coordinate system).
  */
 
+import type { Fixture } from './fixtures';
 import { keepClearZones, openingFrame, WALL_THICKNESS_MM, type Opening } from './openings';
-import { pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
+import { localParts, pieceBounds, type PieceGeometry, type Point, type RoomSize } from './planner';
 
 /** Overlaps and overhangs smaller than this are rounding, not a problem. */
 const TOLERANCE_MM = 1;
 
-/** The piece's four corners, clockwise from its back-left at 0°. */
-export function corners(piece: PieceGeometry): Point[] {
+/** The piece's outline in room coordinates, as convex polygons (see `localParts`). */
+export function pieceParts(piece: PieceGeometry): Point[][] {
   const rad = (piece.rotationDeg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
-  const hw = piece.widthMm / 2;
-  const hd = piece.depthMm / 2;
-  return [
-    [-hw, -hd],
-    [hw, -hd],
-    [hw, hd],
-    [-hw, hd],
-  ].map(([x, y]) => ({
-    x: piece.xMm + x * cos - y * sin,
-    y: piece.yMm + x * sin + y * cos,
-  }));
+  return localParts(piece).map((part) =>
+    part.map(({ x, y }) => ({
+      x: piece.xMm + x * cos - y * sin,
+      y: piece.yMm + x * sin + y * cos,
+    })),
+  );
+}
+
+function partsOverlap(a: Point[][], b: Point[][]): boolean {
+  return a.some((pa) => b.some((pb) => polygonsOverlap(pa, pb)));
 }
 
 /** Unit normals of a polygon's edges (zero-length edges skipped). */
@@ -65,7 +65,7 @@ export function polygonsOverlap(pa: Point[], pb: Point[]): boolean {
 
 /** Whether two pieces overlap; pieces that only touch don't. */
 export function overlaps(a: PieceGeometry, b: PieceGeometry): boolean {
-  return polygonsOverlap(corners(a), corners(b));
+  return partsOverlap(pieceParts(a), pieceParts(b));
 }
 
 function pointToSegment(p: Point, a: Point, b: Point): number {
@@ -80,16 +80,18 @@ function pointToSegment(p: Point, a: Point, b: Point): number {
 /** Shortest distance between two pieces; 0 when they touch or overlap. */
 export function gapBetween(a: PieceGeometry, b: PieceGeometry): number {
   if (overlaps(a, b)) return 0;
-  const pa = corners(a);
-  const pb = corners(b);
   let best = Infinity;
-  for (const [points, other] of [
-    [pa, pb],
-    [pb, pa],
-  ]) {
-    for (const p of points) {
-      for (let i = 0; i < other.length; i++) {
-        best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % other.length]));
+  for (const pa of pieceParts(a)) {
+    for (const pb of pieceParts(b)) {
+      for (const [points, other] of [
+        [pa, pb],
+        [pb, pa],
+      ]) {
+        for (const p of points) {
+          for (let i = 0; i < other.length; i++) {
+            best = Math.min(best, pointToSegment(p, other[i], other[(i + 1) % other.length]));
+          }
+        }
       }
     }
   }
@@ -142,6 +144,8 @@ export function fitsInRoom(footprint: { widthMm: number; depthMm: number }, room
 export type PlanWarning =
   | { kind: 'overlap'; pieceIds: [number, number] }
   | { kind: 'outside'; pieceIds: [number] }
+  | { kind: 'hits-fixture'; pieceIds: [number]; fixture: Fixture }
+  | { kind: 'fixtures-overlap'; pieceIds: []; fixtures: [Fixture, Fixture] }
   | { kind: 'blocks-opening'; pieceIds: [number]; opening: Opening };
 
 /** Errors are drawn red; warnings (amber) are pieces in the way of a door or window. */
@@ -151,27 +155,53 @@ export function severity(warning: PlanWarning): Severity {
   return warning.kind === 'blocks-opening' ? 'warning' : 'error';
 }
 
+/** The fixtures a warning is about (pieces are in `pieceIds`). */
+export function fixtureIdsOf(warning: PlanWarning): number[] {
+  if (warning.kind === 'hits-fixture') return [warning.fixture.id];
+  if (warning.kind === 'fixtures-overlap') return warning.fixtures.map((f) => f.id);
+  return [];
+}
+
 /**
- * Everything wrong with a layout: pieces outside the room and overlapping pieces (errors),
- * then pieces in a door's swing or right in front of a door or window (warnings).
+ * Everything wrong with a layout: pieces outside the room, overlapping pieces, pieces
+ * standing on a fixture and overlapping fixtures (errors), then pieces in a door's swing or
+ * right in front of a door or window (warnings). Pieces marked `canOverlap` (rugs, chairs
+ * under a table) never count as overlapping. Fixtures are separate units, like kitchen
+ * modules: a sink goes beside a counter, not on it.
  */
-export function layoutWarnings<T extends PieceGeometry & { id: number }>(
+export function layoutWarnings<T extends PieceGeometry & { id: number; canOverlap?: boolean }>(
   pieces: readonly T[],
   room: RoomSize,
   openings: readonly Opening[] = [],
+  fixtures: readonly Fixture[] = [],
 ): PlanWarning[] {
   const errors: PlanWarning[] = [];
   const warnings: PlanWarning[] = [];
   const zones = openings.map((opening) => ({ opening, zones: keepClearZones(opening, room) }));
+  const fixtureParts = fixtures.map((fixture) => ({ fixture, parts: pieceParts(fixture) }));
+  for (let i = 0; i < fixtureParts.length; i++) {
+    for (let j = i + 1; j < fixtureParts.length; j++) {
+      const [a, b] = [fixtureParts[i], fixtureParts[j]];
+      if (partsOverlap(a.parts, b.parts)) {
+        errors.push({ kind: 'fixtures-overlap', pieceIds: [], fixtures: [a.fixture, b.fixture] });
+      }
+    }
+  }
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i];
     if (outsideRoom(a, room)) errors.push({ kind: 'outside', pieceIds: [a.id] });
-    for (let j = i + 1; j < pieces.length; j++) {
-      if (overlaps(a, pieces[j])) errors.push({ kind: 'overlap', pieceIds: [a.id, pieces[j].id] });
+    for (let j = i + 1; j < pieces.length && !a.canOverlap; j++) {
+      const b = pieces[j];
+      if (!b.canOverlap && overlaps(a, b)) errors.push({ kind: 'overlap', pieceIds: [a.id, b.id] });
     }
-    const shape = corners(a);
+    const parts = pieceParts(a);
+    for (const { fixture, parts: fixtureOutline } of a.canOverlap ? [] : fixtureParts) {
+      if (partsOverlap(parts, fixtureOutline)) {
+        errors.push({ kind: 'hits-fixture', pieceIds: [a.id], fixture });
+      }
+    }
     for (const { opening, zones: areas } of zones) {
-      if (areas.some((area) => polygonsOverlap(shape, area))) {
+      if (partsOverlap(parts, areas)) {
         warnings.push({ kind: 'blocks-opening', pieceIds: [a.id], opening });
       }
     }
@@ -181,10 +211,22 @@ export function layoutWarnings<T extends PieceGeometry & { id: number }>(
 
 /** The worst severity per piece id, for colouring pieces on the canvas. */
 export function severityByPiece(warnings: readonly PlanWarning[]): Map<number, Severity> {
+  return worstSeverity(warnings, (warning) => warning.pieceIds);
+}
+
+/** The worst severity per fixture id, for colouring fixtures on the canvas. */
+export function severityByFixture(warnings: readonly PlanWarning[]): Map<number, Severity> {
+  return worstSeverity(warnings, fixtureIdsOf);
+}
+
+function worstSeverity(
+  warnings: readonly PlanWarning[],
+  ids: (warning: PlanWarning) => readonly number[],
+): Map<number, Severity> {
   const result = new Map<number, Severity>();
   for (const warning of warnings) {
     const level = severity(warning);
-    for (const id of warning.pieceIds) {
+    for (const id of ids(warning)) {
       if (result.get(id) !== 'error') result.set(id, level);
     }
   }

@@ -24,3 +24,14 @@ export function confirmDestructive(
     );
   });
 }
+
+/** Tells the user an action failed, keeping them on the screen (e.g. a form keeps its input). */
+export function showError(title: string, error: unknown): void {
+  console.warn(title, error);
+  const message = 'Please try again. If it keeps happening, restart the app.';
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}

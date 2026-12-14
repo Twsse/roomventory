@@ -17,6 +17,7 @@ import {
   listRooms,
   renameRoom,
   setRoomColor,
+  setRoomFloor,
 } from './rooms-repository';
 import { createTestDb } from './testing/test-db';
 
@@ -35,6 +36,12 @@ const blankItem: ItemInput = {
   widthMm: null,
   depthMm: null,
   heightMm: null,
+  canOverlap: false,
+  floorCovering: false,
+  pieceType: null,
+  shape: 'rect',
+  extraWidthMm: null,
+  extraDepthMm: null,
 };
 
 describe('rooms repository', () => {
@@ -49,6 +56,16 @@ describe('rooms repository', () => {
     const item = await createItem(db, { ...blankItem, roomId: hall });
     expect((await getItem(db, item))?.roomColor).toBe('teal');
     expect((await createRoom(db, 'Bath').then((id) => getRoom(db, id)))?.color).toBe('terracotta');
+    db.close();
+  });
+
+  it('starts rooms on a plain floor and saves a chosen one', async () => {
+    const db = await setup();
+    const hall = await createRoom(db, 'Hall');
+    expect((await getRoom(db, hall))?.floor).toBe('plain');
+    await setRoomFloor(db, hall, 'wood');
+    expect((await getRoom(db, hall))?.floor).toBe('wood');
+    expect((await listRooms(db))[0].floor).toBe('wood');
     db.close();
   });
 
@@ -72,6 +89,17 @@ describe('rooms repository', () => {
   it('rejects empty names', async () => {
     const db = await setup();
     await expect(createRoom(db, '   ')).rejects.toThrow(/empty/);
+    const room = await createRoom(db, 'Hall');
+    await expect(renameRoom(db, room, '')).rejects.toThrow(/empty/);
+    expect((await getRoom(db, room))?.name).toBe('Hall');
+    db.close();
+  });
+
+  it('returns null for rooms and items that do not exist', async () => {
+    const db = await setup();
+    expect(await getRoom(db, 404)).toBeNull();
+    expect(await getItem(db, 404)).toBeNull();
+    expect(await listItems(db, { roomId: 404 })).toEqual([]);
     db.close();
   });
 
@@ -100,6 +128,13 @@ describe('items repository', () => {
       widthMm: 800,
       depthMm: 300,
       heightMm: null,
+      canOverlap: false,
+      floorCovering: false,
+      onTop: true,
+      pieceType: null,
+      shape: 'rect',
+      extraWidthMm: null,
+      extraDepthMm: null,
     };
     const id = await createItem(db, input);
 
@@ -116,6 +151,13 @@ describe('items repository', () => {
       widthMm: 800,
       depthMm: 300,
       heightMm: null,
+      canOverlap: false,
+      floorCovering: false,
+      onTop: true,
+      pieceType: null,
+      shape: 'rect',
+      extraWidthMm: null,
+      extraDepthMm: null,
       photoUri: null,
     });
     db.close();

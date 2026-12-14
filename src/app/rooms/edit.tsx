@@ -8,11 +8,15 @@ import {
   getRoom,
   renameRoom,
   setRoomColor,
+  setRoomFloor,
   setRoomSize,
   type Room,
 } from '@/db/rooms-repository';
 import { defaultAccent, type AccentName } from '@/domain/colors';
+import type { FloorKind } from '@/domain/floors';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
+import { useAsyncError } from '@/features/errors/use-async-error';
+import { FloorPicker } from '@/features/planner/floor-picker';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AccentPicker,
@@ -24,17 +28,22 @@ import {
   Screen,
   spacing,
   TextField,
+  showError,
 } from '@/ui';
 
-/** Name, colour and size of a room, and deleting it. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
+/** Name, colour, size and floor of a room, and deleting it. */
 export default function EditRoomScreen() {
   const db = useDb();
+  const fail = useAsyncError();
   const { settings } = useSettings();
   const units = settings.units;
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [original, setOriginal] = useState<Room | null | undefined>(undefined);
   const [name, setName] = useState('');
   const [color, setColor] = useState<AccentName>(defaultAccent);
+  const [floor, setFloor] = useState<FloorKind>('plain');
   const [width, setWidth] = useState('');
   const [length, setLength] = useState('');
   const [showErrors, setShowErrors] = useState(false);
@@ -48,16 +57,17 @@ export default function EditRoomScreen() {
       if (room) {
         setName(room.name);
         setColor(room.color);
+        setFloor(room.floor);
         setWidth(lengthText(room.widthMm, units));
         setLength(lengthText(room.lengthMm, units));
       }
-    });
+    }, fail);
     return () => {
       active = false;
     };
     // Load once; a units change while editing should not reset the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, id]);
+  }, [db, id, fail]);
 
   if (original === undefined) return null;
   if (original === null) {
@@ -89,8 +99,11 @@ export default function EditRoomScreen() {
     try {
       await renameRoom(db, room.id, name);
       await setRoomColor(db, room.id, color);
+      await setRoomFloor(db, room.id, floor);
       await setRoomSize(db, room.id, parsedWidth.mm, parsedLength.mm);
       router.back();
+    } catch (error) {
+      showError('Could not save room', error);
     } finally {
       setSaving(false);
     }
@@ -144,6 +157,13 @@ export default function EditRoomScreen() {
         </View>
         <AppText variant="caption" muted>
           Width runs left to right on the plan, length top to bottom. {lengthHint(units)}
+        </AppText>
+      </Card>
+      <Card>
+        <AppText variant="label">Floor</AppText>
+        <FloorPicker value={floor} onChange={setFloor} />
+        <AppText variant="caption" muted>
+          Shown under every layout of this room. Wood planks run along the longer wall.
         </AppText>
       </Card>
       <View style={styles.actions}>

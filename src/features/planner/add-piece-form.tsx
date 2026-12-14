@@ -4,46 +4,62 @@ import { StyleSheet, View } from 'react-native';
 import { fitsInRoom } from '@/domain/geometry';
 import type { RoomSize } from '@/domain/planner';
 import { lengthHint, readLength, type UnitSystem } from '@/domain/units';
-import { AppText, Button, Card, spacing, TextField, useTheme } from '@/ui';
+import { AppText, Button, CollapsibleCard, spacing, TextField, useTheme } from '@/ui';
 
 type Props = {
+  open: boolean;
+  onToggle: () => void;
   units: UnitSystem;
   room: RoomSize;
-  onAdd: (piece: { label: string; widthMm: number; depthMm: number }) => Promise<void>;
+  onAdd: (piece: {
+    label: string;
+    widthMm: number;
+    depthMm: number;
+    heightMm: number | null;
+  }) => Promise<void>;
 };
 
-/** Adds an ad-hoc piece (not from the Furniture tab) by name and footprint. */
-export function AddPieceForm({ units, room, onAdd }: Props) {
+/** Adds an ad-hoc piece (not from the Furniture tab) by name, footprint and optional height. */
+export function AddPieceForm({ open, onToggle, units, room, onAdd }: Props) {
   const colors = useTheme();
   const [label, setLabel] = useState('');
   const [width, setWidth] = useState('');
   const [depth, setDepth] = useState('');
+  const [height, setHeight] = useState('');
   const [showErrors, setShowErrors] = useState(false);
 
   const parsedWidth = readLength(width, null, units);
   const parsedDepth = readLength(depth, null, units);
+  const parsedHeight = readLength(height, null, units);
   const tooBig =
     !!parsedWidth.mm &&
     !!parsedDepth.mm &&
     !fitsInRoom({ widthMm: parsedWidth.mm, depthMm: parsedDepth.mm }, room);
+  // Optional: empty is fine, but anything typed must be a real length.
+  const heightOk = parsedHeight.valid && parsedHeight.mm !== 0;
   const sizeError = (p: { mm: number | null; valid: boolean }) =>
     showErrors && !p.mm ? 'Enter a size' : null;
 
   async function add() {
-    if (label.trim() === '' || !parsedWidth.mm || !parsedDepth.mm) {
+    if (label.trim() === '' || !parsedWidth.mm || !parsedDepth.mm || !heightOk) {
       setShowErrors(true);
       return;
     }
-    await onAdd({ label: label.trim(), widthMm: parsedWidth.mm, depthMm: parsedDepth.mm });
+    await onAdd({
+      label: label.trim(),
+      widthMm: parsedWidth.mm,
+      depthMm: parsedDepth.mm,
+      heightMm: parsedHeight.mm || null,
+    });
     setLabel('');
     setWidth('');
     setDepth('');
+    setHeight('');
     setShowErrors(false);
   }
 
   return (
-    <Card>
-      <AppText variant="heading">Add a one-off piece</AppText>
+    <CollapsibleCard title="Add a one-off piece" open={open} onToggle={onToggle}>
       <TextField
         label="Name"
         placeholder="e.g. Sofa"
@@ -68,6 +84,15 @@ export function AddPieceForm({ units, room, onAdd }: Props) {
           error={sizeError(parsedDepth)}
           keyboardType="numbers-and-punctuation"
         />
+        <TextField
+          containerStyle={styles.grow}
+          label="Height"
+          placeholder="Optional"
+          value={height}
+          onChangeText={setHeight}
+          error={showErrors && !heightOk ? 'Not a valid length' : null}
+          keyboardType="numbers-and-punctuation"
+        />
       </View>
       <View style={styles.footer}>
         <AppText
@@ -78,7 +103,7 @@ export function AddPieceForm({ units, room, onAdd }: Props) {
         </AppText>
         <Button label="Add to layout" onPress={add} />
       </View>
-    </Card>
+    </CollapsibleCard>
   );
 }
 

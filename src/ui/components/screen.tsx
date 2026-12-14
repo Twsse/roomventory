@@ -7,6 +7,7 @@ import { keyboardAwareScrollProps } from '../keyboard';
 import { maxContentWidth, maxSplitWidth, spacing } from '../theme';
 import { useKeyboardOverlap } from '../use-keyboard-overlap';
 import { useTheme } from '../use-theme';
+import { WaveBackdrop } from './wave-backdrop';
 
 type Props = PropsWithChildren<{
   scroll?: boolean;
@@ -15,7 +16,8 @@ type Props = PropsWithChildren<{
 }>;
 
 /**
- * Page container: themed background, centred column capped at maxContentWidth.
+ * Page container: themed background with a faint wave pattern, centred column capped at
+ * maxContentWidth.
  *
  * Keeps content clear of system UI on every platform: the bottom safe area (Android
  * navigation bar, iPhone home indicator) on screens without a tab bar, and the on-screen
@@ -41,6 +43,7 @@ export function Screen({ children, scroll = true, wide }: Props) {
     <View
       ref={rootRef}
       style={[styles.root, { backgroundColor: colors.background, paddingBottom: keyboardOverlap }]}>
+      <WaveBackdrop />
       {scroll ? (
         <ScrollView {...keyboardAwareScrollProps} contentContainerStyle={styles.scroll}>
           {content}

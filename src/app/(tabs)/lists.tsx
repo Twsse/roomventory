@@ -6,6 +6,8 @@ import { createList, listLists } from '@/db/lists-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { Card, EmptyState, InlineInput, ListRow, MonogramTile, Screen } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 export default function ListsScreen() {
   const db = useDb();
   const { data: lists, reload } = useFocusQuery(useCallback(() => listLists(db), [db]));

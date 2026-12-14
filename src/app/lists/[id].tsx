@@ -17,6 +17,8 @@ import {
   useBreakpoint,
 } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 export default function ListScreen() {
   const db = useDb();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
