@@ -1,5 +1,7 @@
 # Roomventory
 
+[![CI](https://github.com/Twsse/roomventory/actions/workflows/ci.yml/badge.svg)](https://github.com/Twsse/roomventory/actions/workflows/ci.yml)
+
 A local-first home inventory and 2D room planner for **iOS, Android and web**, built with React
 Native, Expo and TypeScript.
 
@@ -90,6 +92,9 @@ npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm test            # Jest: domain, database and form tests
 ```
+
+The same checks, plus a Prettier format check, run on GitHub Actions for every push
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Project status
 

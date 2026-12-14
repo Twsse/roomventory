@@ -135,6 +135,9 @@ if a future migration adds a column the backup format does not cover.
 
 Screen tests live outside `src/app/` because expo-router treats every file there as a route.
 
+GitHub Actions runs typecheck, lint, a Prettier check and all tests on every push
+(`.github/workflows/ci.yml`).
+
 ## Notable decisions
 
 - **Local-first, no backend** — the data is personal and small; keeping it on the device
