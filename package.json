@@ -67,6 +67,13 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/.expo/"
-    ]
+    ],
+    "moduleNameMapper": {
+      "\\.css$": "<rootDir>/src/testing/style-stub.js"
+    },
+    "setupFiles": [
+      "<rootDir>/src/testing/jest-setup.tsx"
+    ],
+    "resolver": "react-native-reanimated/jest/resolver"
   }
 }

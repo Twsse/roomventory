@@ -85,11 +85,11 @@
 
 ## 8. Reliability, backup/export and tests
 
-- [~] JSON export/import of furniture, lists and photos, validated with zod (Settings → Backup; full backup, restore replaces everything)
-- [~] Schema-version check on import (newer backups refused, older ones filled in with defaults)
-- [~] Error boundary and friendly error states (app-wide and per-screen boundaries; failed loads go to the boundary; failed form saves show an alert)
-- [~] Repository tests for rooms, furniture, lists, layouts (gaps filled: missing records, rejected input, settings)
-- [ ] Component tests for key forms
+- [x] JSON export/import of furniture, lists and photos, validated with zod (Settings → Backup; full backup, restore replaces everything)
+- [x] Schema-version check on import (newer backups refused, older ones filled in with defaults)
+- [x] Error boundary and friendly error states (app-wide and per-screen boundaries; failed loads go to the boundary; failed form saves show an alert)
+- [x] Repository tests for rooms, furniture, lists, layouts (gaps filled: missing records, rejected input, settings)
+- [x] Component tests for key forms (furniture, room, list and entry forms against an in-memory database)
 - [ ] Optional: Maestro smoke flow
 
 ## 9. Portfolio polish and documentation
