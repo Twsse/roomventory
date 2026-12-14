@@ -94,8 +94,8 @@
 
 ## 9. Portfolio polish and documentation
 
-- [ ] README: features, screenshots/GIF, architecture, run instructions
-- [ ] `docs/ARCHITECTURE.md`
+- [~] README: features, screenshots/GIF, architecture, run instructions (screenshots and demo link still to add)
+- [~] `docs/ARCHITECTURE.md`
 - [ ] App icon and splash screen
 - [ ] Accessibility pass
 - [ ] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
