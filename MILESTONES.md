@@ -85,10 +85,10 @@
 
 ## 8. Reliability, backup/export and tests
 
-- [ ] JSON export/import of furniture, lists and photos, validated with zod
-- [ ] Schema-version check on import
-- [ ] Error boundary and friendly error states
-- [ ] Repository tests for rooms, furniture, lists, layouts
+- [~] JSON export/import of furniture, lists and photos, validated with zod (Settings → Backup; full backup, restore replaces everything)
+- [~] Schema-version check on import (newer backups refused, older ones filled in with defaults)
+- [~] Error boundary and friendly error states (app-wide and per-screen boundaries; failed loads go to the boundary; failed form saves show an alert)
+- [~] Repository tests for rooms, furniture, lists, layouts (gaps filled: missing records, rejected input, settings)
 - [ ] Component tests for key forms
 - [ ] Optional: Maestro smoke flow
 
@@ -98,6 +98,8 @@
 - [ ] `docs/ARCHITECTURE.md`
 - [ ] App icon and splash screen
 - [ ] Accessibility pass
+- [ ] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
+- [ ] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app
 
 ## Later ideas
 

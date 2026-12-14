@@ -12,6 +12,7 @@ import {
   type List,
 } from '@/db/lists-repository';
 import { defaultAccent, type AccentName } from '@/domain/colors';
+import { useAsyncError } from '@/features/errors/use-async-error';
 import {
   AccentPicker,
   AppText,
@@ -23,11 +24,15 @@ import {
   Screen,
   spacing,
   TextField,
+  showError,
 } from '@/ui';
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
 
 /** Name and colour of a list, and deleting it; kept off the list page so that stays on entries. */
 export default function EditListScreen() {
   const db = useDb();
+  const fail = useAsyncError();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [original, setOriginal] = useState<List | null | undefined>(undefined);
   const [name, setName] = useState('');
@@ -44,11 +49,11 @@ export default function EditListScreen() {
         setName(list.name);
         setColor(list.color);
       }
-    });
+    }, fail);
     return () => {
       active = false;
     };
-  }, [db, id]);
+  }, [db, id, fail]);
 
   if (original === undefined) return null;
   if (original === null) {
@@ -76,6 +81,8 @@ export default function EditListScreen() {
       await renameList(db, list.id, name);
       await setListColor(db, list.id, color);
       router.back();
+    } catch (error) {
+      showError('Could not save list', error);
     } finally {
       setSaving(false);
     }

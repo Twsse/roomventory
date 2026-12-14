@@ -23,6 +23,8 @@ import {
   spacing,
 } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 export default function RoomScreen() {
   const db = useDb();
   const { settings } = useSettings();

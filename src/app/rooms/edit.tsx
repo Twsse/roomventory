@@ -15,6 +15,7 @@ import {
 import { defaultAccent, type AccentName } from '@/domain/colors';
 import type { FloorKind } from '@/domain/floors';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
+import { useAsyncError } from '@/features/errors/use-async-error';
 import { FloorPicker } from '@/features/planner/floor-picker';
 import { useSettings } from '@/features/settings/settings-context';
 import {
@@ -27,11 +28,15 @@ import {
   Screen,
   spacing,
   TextField,
+  showError,
 } from '@/ui';
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
 
 /** Name, colour, size and floor of a room, and deleting it. */
 export default function EditRoomScreen() {
   const db = useDb();
+  const fail = useAsyncError();
   const { settings } = useSettings();
   const units = settings.units;
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -56,13 +61,13 @@ export default function EditRoomScreen() {
         setWidth(lengthText(room.widthMm, units));
         setLength(lengthText(room.lengthMm, units));
       }
-    });
+    }, fail);
     return () => {
       active = false;
     };
     // Load once; a units change while editing should not reset the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, id]);
+  }, [db, id, fail]);
 
   if (original === undefined) return null;
   if (original === null) {
@@ -97,6 +102,8 @@ export default function EditRoomScreen() {
       await setRoomFloor(db, room.id, floor);
       await setRoomSize(db, room.id, parsedWidth.mm, parsedLength.mm);
       router.back();
+    } catch (error) {
+      showError('Could not save room', error);
     } finally {
       setSaving(false);
     }

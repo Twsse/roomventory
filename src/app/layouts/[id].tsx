@@ -84,6 +84,8 @@ import {
   useTheme,
 } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 type PanelSection = 'furniture' | 'one-off' | 'openings' | 'fixtures' | 'floor' | 'layout';
 
 type Loaded = {

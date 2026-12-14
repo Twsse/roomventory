@@ -62,6 +62,16 @@ describe('fixtures repository', () => {
   it('rejects a zero size', async () => {
     const { db, room } = await setup();
     await expect(addFixture(db, room, { ...counter, depthMm: 0 })).rejects.toThrow();
+    db.close();
+  });
+
+  it('rejects a rotation that is not a number', async () => {
+    const { db, room } = await setup();
+    await expect(addFixture(db, room, { ...counter, rotationDeg: NaN })).rejects.toThrow(
+      /rotation/,
+    );
+    expect(await listFixtures(db, room)).toEqual([]);
+    db.close();
   });
 
   it('removes fixtures with their room', async () => {

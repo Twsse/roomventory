@@ -89,6 +89,17 @@ describe('rooms repository', () => {
   it('rejects empty names', async () => {
     const db = await setup();
     await expect(createRoom(db, '   ')).rejects.toThrow(/empty/);
+    const room = await createRoom(db, 'Hall');
+    await expect(renameRoom(db, room, '')).rejects.toThrow(/empty/);
+    expect((await getRoom(db, room))?.name).toBe('Hall');
+    db.close();
+  });
+
+  it('returns null for rooms and items that do not exist', async () => {
+    const db = await setup();
+    expect(await getRoom(db, 404)).toBeNull();
+    expect(await getItem(db, 404)).toBeNull();
+    expect(await listItems(db, { roomId: 404 })).toEqual([]);
     db.close();
   });
 

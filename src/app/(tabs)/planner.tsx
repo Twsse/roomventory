@@ -25,6 +25,8 @@ import {
   useAccents,
 } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 function openRoom(room: RoomSummary) {
   router.push({ pathname: '/rooms/[id]', params: { id: room.id } });
 }

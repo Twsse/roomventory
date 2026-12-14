@@ -40,3 +40,31 @@ export function deleteUnreferencedPhotoFiles(referenced: Set<string>): void {
     if (entry instanceof File && !referenced.has(`${FOLDER}/${entry.name}`)) entry.delete();
   }
 }
+
+const mimeByExtension: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  gif: 'image/gif',
+};
+
+/** Reads a stored photo as a data URI, for backups. */
+export async function photoToDataUri(stored: string): Promise<string> {
+  const extension = stored.split('.').pop()?.toLowerCase() ?? '';
+  const base64 = await new File(Paths.document, stored).base64();
+  return `data:${mimeByExtension[extension] ?? 'image/jpeg'};base64,${base64}`;
+}
+
+/** Saves a photo from a backup's data URI and returns the value to store in the database. */
+export async function photoFromDataUri(dataUri: string): Promise<string> {
+  const match = /^data:image\/([\w.+-]+);base64,(.*)$/s.exec(dataUri);
+  if (!match) throw new Error('Photo is not an image');
+  const extension = match[1] === 'jpeg' ? 'jpg' : match[1].replace(/\W/g, '');
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  const file = new File(photoDirectory(), name);
+  file.create();
+  await file.write(match[2], { encoding: 'base64' });
+  return `${FOLDER}/${name}`;
+}

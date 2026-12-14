@@ -191,6 +191,17 @@ describe('layouts repository', () => {
     await expect(addPiece(db, layout, { ...sofa, label: '' })).rejects.toThrow(/empty/);
     await expect(addPiece(db, layout, { ...sofa, widthMm: 0 })).rejects.toThrow(/size/);
     await expect(addPiece(db, layout, { ...sofa, xMm: 1.5 })).rejects.toThrow(/position/);
+    await expect(addPiece(db, layout, { ...sofa, rotationDeg: NaN })).rejects.toThrow(/rotation/);
+    await expect(addPiece(db, layout, { ...sofa, stackOrder: 0.5 })).rejects.toThrow(/Stack/);
+    expect(await listPieces(db, layout)).toEqual([]);
+    db.close();
+  });
+
+  it('returns nothing for a missing layout and refuses to duplicate it', async () => {
+    const { db } = await setup();
+    expect(await getLayout(db, 404)).toBeNull();
+    expect(await listPieces(db, 404)).toEqual([]);
+    await expect(duplicateLayout(db, 404)).rejects.toThrow(/not found/);
     db.close();
   });
 

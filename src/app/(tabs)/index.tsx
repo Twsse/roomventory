@@ -22,6 +22,8 @@ import {
   useBreakpoint,
 } from '@/ui';
 
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 export default function FurnitureScreen() {
   const db = useDb();
   const { settings, updateSetting } = useSettings();

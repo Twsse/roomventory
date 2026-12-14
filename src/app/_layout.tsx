@@ -12,6 +12,8 @@ import { PhotoCleanup } from '@/features/photos/photo-cleanup';
 import { SettingsProvider } from '@/features/settings/settings-context';
 import { fonts, headerTitleStyle, IconButton, palette } from '@/ui';
 
+export { AppErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
+
 // Deep links and page reloads open with the tabs underneath, so there is a screen to go
 // back to and the header keeps its back arrow.
 export const unstable_settings = { anchor: '(tabs)' };

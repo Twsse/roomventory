@@ -9,6 +9,7 @@ import type { PieceType } from '@/domain/piece-types';
 import type { FootprintShape } from '@/domain/planner';
 import { parseTags } from '@/domain/tags';
 import { lengthHint, lengthText, readLength } from '@/domain/units';
+import { useAsyncError } from '@/features/errors/use-async-error';
 import { OverlapPicker } from '@/features/planner/overlap-picker';
 import { PieceTypePicker } from '@/features/planner/piece-type-picker';
 import { ShapePicker } from '@/features/planner/shape-picker';
@@ -23,7 +24,10 @@ import {
   spacing,
   TextField,
   useBreakpoint,
+  showError,
 } from '@/ui';
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
 
 type Dimension = 'widthMm' | 'depthMm' | 'heightMm';
 
@@ -35,6 +39,7 @@ const dimensions: { key: Dimension; label: string }[] = [
 
 export default function EditItemScreen() {
   const db = useDb();
+  const fail = useAsyncError();
   const { settings } = useSettings();
   const units = settings.units;
   const wide = useBreakpoint() !== 'phone';
@@ -94,13 +99,13 @@ export default function EditItemScreen() {
         });
       }
       setLoaded(true);
-    })();
+    })().catch(fail);
     return () => {
       active = false;
     };
     // Load once; a units change while editing should not reset the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, id]);
+  }, [db, id, fail]);
 
   if (!loaded) return null;
   if (id !== null && !original) {
@@ -163,6 +168,8 @@ export default function EditItemScreen() {
         await updateItem(db, id, input);
         router.back();
       }
+    } catch (error) {
+      showError('Could not save furniture', error);
     } finally {
       setSaving(false);
     }

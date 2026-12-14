@@ -51,6 +51,15 @@ describe('lists repository', () => {
     await setListColor(db, tech, 'plum');
     expect(await getList(db, tech)).toMatchObject({ color: 'plum' });
     await expect(createList(db, ' ')).rejects.toThrow(/empty/);
+    await expect(renameList(db, tech, '')).rejects.toThrow(/empty/);
+    db.close();
+  });
+
+  it('returns null for lists and entries that do not exist', async () => {
+    const db = await setup();
+    expect(await getList(db, 404)).toBeNull();
+    expect(await getEntry(db, 404)).toBeNull();
+    expect(await listEntries(db, { listId: 404 })).toEqual([]);
     db.close();
   });
 
