@@ -1,11 +1,78 @@
 # Roomventory
 
-A local-first home inventory and 2D room planner for iOS, Android and web, built with React Native, Expo and TypeScript.
+[![CI](https://github.com/Twsse/roomventory/actions/workflows/ci.yml/badge.svg)](https://github.com/Twsse/roomventory/actions/workflows/ci.yml)
 
-- **Inventory** — store household items with measurements, shoe sizes, lightbulb types, photos, notes and room locations, and search them.
-- **Room planner** — draw a room to scale, place furniture with real dimensions, try alternative layouts and get warnings when things overlap or don't fit.
+A local-first home inventory and 2D room planner for **iOS, Android and web**, built with React
+Native, Expo and TypeScript.
 
-Everything is stored on the device in SQLite. No account, backend or internet connection needed.
+Keep track of what you own and where it is, then plan your rooms to scale: try furniture in
+different arrangements and see straight away if something overlaps, blocks a door or doesn't
+fit. Everything stays on your device. There is no account, no backend and no internet needed.
+
+<!-- Live demo: add the Vercel link here once the web version is deployed. -->
+
+<!--
+Screenshots: add images to docs/screenshots/ and show them here, e.g.
+<p>
+  <img src="docs/screenshots/planner.png" width="32%" alt="Room planner" />
+  <img src="docs/screenshots/furniture.png" width="32%" alt="Furniture list" />
+  <img src="docs/screenshots/lists.png" width="32%" alt="Lists" />
+</p>
+-->
+
+## Features
+
+### Room planner
+
+- Draw rooms to scale with walls, doors (with swing arcs), windows and built-in fixtures such as
+  counters, sinks and bathtubs
+- Place furniture with real dimensions: rectangles, round tables and L-shaped sofas or desks
+- Drag, rotate, pinch to zoom and pan; pieces snap to a grid, and distances to the nearest walls
+  are shown while dragging
+- Several layouts per room, so you can compare arrangements side by side
+- Live warnings: overlapping pieces, pieces outside the room, and anything blocking a door's
+  swing or the space in front of a window
+- Overlap and stacking per piece: rugs lie under everything, chairs slide under tables, lamps
+  sit on top of them
+- Floor finishes (wood, tiles, carpet, stone) and shading by furniture height
+
+### Inventory
+
+- Furniture with measurements, room, location, tags, notes and photos
+- Furniture links to the planner: change a sofa's size once and every layout using it follows
+- Your own lists (tech, lightbulbs, shoes…) with free-form fields such as _Base: E27_
+- Search across everything, filtered by room or list
+- Metric or imperial units
+
+### Reliability
+
+- Full backup to a JSON file, photos included, that restores on any platform
+- Friendly error screens instead of crashes
+- Light and dark mode; layouts adapt from phones to tablets and desktop browsers
+
+## Tech stack
+
+| Area         | Choice                                                              |
+| ------------ | ------------------------------------------------------------------- |
+| App          | React Native, Expo SDK 58, TypeScript, expo-router                  |
+| Data         | expo-sqlite (WebAssembly on web), versioned migrations, zod         |
+| Planner      | react-native-svg, react-native-gesture-handler, Reanimated          |
+| Testing      | Jest, React Native Testing Library, better-sqlite3 for in-memory DB |
+| Code quality | ESLint, Prettier, strict TypeScript                                 |
+
+## Architecture
+
+- **Pure domain logic** (units, collision geometry, zoom maths) lives in `src/domain` with no
+  React Native imports, and is unit tested.
+- **Repositories** in `src/db` are the only code that touches SQL. They are written against a
+  narrow database interface, so tests run them on a real in-memory SQLite database.
+- **All lengths are stored as integer millimetres**; metric and imperial are only a display
+  choice.
+- **Platform differences stay at the edges** (`.web.ts` files for photo storage and backup
+  files); screens are shared by iOS, Android and web.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model, how the planner's
+collision checks work, error handling and the testing approach.
 
 ## Getting started
 
@@ -13,15 +80,27 @@ Requires Node.js 22.13 or newer.
 
 ```bash
 npm install
-npm start        # then press i, a or w
+npm start        # then press i (iOS), a (Android) or w (web)
 ```
+
+The app runs in Expo Go; no native build is needed.
 
 ## Checks
 
 ```bash
-npm run typecheck
-npm run lint
-npm test
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm test            # Jest: domain, database and form tests
 ```
 
-See [MILESTONES.md](MILESTONES.md) for progress.
+The same checks, plus a Prettier format check, run on GitHub Actions for every push
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+## Project status
+
+Built milestone by milestone; see [MILESTONES.md](MILESTONES.md) for what is done and what is
+planned.
+
+## License
+
+[MIT](LICENSE)
