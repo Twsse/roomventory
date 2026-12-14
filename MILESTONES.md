@@ -77,11 +77,11 @@
 - [x] Stacking: "Floor covering" setting keeps rugs and mats under everything; To back / Backward / Forward / To front buttons move a piece over or under the others
 - [x] Piece types (seating, table, bed, storage, decor, other), guessed from the name and editable; each type only changes the outline (corners, fill weight, back edge), so every piece is styled
 - [x] Pinch to zoom and pan on the canvas
-- [~] Overlap choice per piece: No / Under / On top / Floor, so a lamp can sit on a table without changing the table
-- [~] Decor pieces: soft lobed edge when round, plus an inner ring and centre (or an inset frame line when square)
-- [~] Rotation text field removed; the quick turns and the angle in the header cover it
-- [~] Warm palette: sunset light mode (peach-sand ground, seigaiha wave pattern under a rose-to-gold glow, peach header/tab bar and cards, sunset-coral accent); indigo-ink dark mode; crimson errors and mustard warnings
-- [~] Stronger piece fills (desks, decor and rugs read solid; rugs no longer see-through)
+- [x] Overlap choice per piece: No / Under / On top / Floor, so a lamp can sit on a table without changing the table
+- [x] Decor pieces: soft lobed edge when round, plus an inner ring and centre (or an inset frame line when square)
+- [x] Rotation text field removed; the quick turns and the angle in the header cover it
+- [x] Warm palette: sunset light mode (peach-sand ground, seigaiha wave pattern under a rose-to-gold glow, peach header/tab bar and cards, sunset-coral accent); indigo-ink dark mode; crimson errors and mustard warnings
+- [x] Stronger piece fills (desks, decor and rugs read solid; rugs no longer see-through)
 
 ## 8. Reliability, backup/export and tests
 
