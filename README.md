@@ -87,6 +87,16 @@ npm start        # then press i (iOS), a (Android) or w (web)
 
 The app runs in Expo Go; no native build is needed.
 
+To build the web version as static files (into `dist/`):
+
+```bash
+npx expo export -p web
+```
+
+It is hosted on Vercel with the settings in [`vercel.json`](vercel.json). SQLite on the web
+needs the page to be cross-origin isolated, so the host must send
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
+
 ## Checks
 
 ```bash

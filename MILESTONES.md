@@ -99,7 +99,7 @@
 - [~] CI with GitHub Actions: typecheck, lint and tests on every push and pull request; status badge in the README; then require the check before merging into `main`
 - [ ] App icon and splash screen
 - [ ] Accessibility pass
-- [ ] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
+- [~] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
 - [~] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app (offered on the empty Furniture, Planner and Lists tabs)
 - [~] Start over: Settings → "Delete everything" empties the app (settings kept), so the sample home can be tried again
 
