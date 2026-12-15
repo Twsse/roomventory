@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { useDb } from '@/db/database-provider';
 import { createList, listLists } from '@/db/lists-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
+import { SampleHomeOffer } from '@/features/sample-home/sample-home-offer';
 import { Card, EmptyState, InlineInput, ListRow, MonogramTile, Screen } from '@/ui';
 
 export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
@@ -26,11 +27,14 @@ export default function ListsScreen() {
         onSubmit={addList}
       />
       {lists?.length === 0 ? (
-        <EmptyState
-          icon="list-outline"
-          title="No lists yet"
-          message="Keep track of things that aren't furniture: TV specs, lightbulb types, shoe sizes, warranties…"
-        />
+        <>
+          <EmptyState
+            icon="list-outline"
+            title="No lists yet"
+            message="Keep track of things that aren't furniture: TV specs, lightbulb types, shoe sizes, warranties…"
+          />
+          <SampleHomeOffer onLoaded={reload} />
+        </>
       ) : lists ? (
         <Card flush>
           {lists.map((list, index) => (

@@ -12,6 +12,8 @@
  * Screens then run against a real in-memory database, with navigation recorded instead
  * of performed.
  */
+import { useEffect } from 'react';
+
 import { migrate, type Db } from '@/db/migrations';
 import { createTestDb } from '@/db/testing/test-db';
 import { defaultSettings, type Settings } from '@/db/settings-repository';
@@ -36,6 +38,8 @@ export const expoRouterMock = {
   router,
   Stack: { Screen: () => null },
   useLocalSearchParams: () => state.params,
+  // A rendered test screen counts as focused once, like a screen opened by navigation.
+  useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
 };
 
 export const dbMock = {

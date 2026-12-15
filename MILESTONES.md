@@ -100,10 +100,12 @@
 - [ ] App icon and splash screen
 - [ ] Accessibility pass
 - [ ] Web version on Vercel: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
-- [ ] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app
+- [~] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app (offered on the empty Furniture, Planner and Lists tabs)
+- [~] Start over: Settings → "Delete everything" empties the app (settings kept), so the sample home can be tried again
 
 ## Later ideas
 
+- Several homes: switch between separate homes (e.g. my flat, a flat we're viewing, the sample home), each with its own rooms, furniture and lists
 - Non-rectangular rooms (L-shapes)
 - Pieces drawn with the item's photo
 - Simple 3D preview of a layout
