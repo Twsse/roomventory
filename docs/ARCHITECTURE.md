@@ -26,7 +26,9 @@ unit tested without a device or renderer.
 
 - **expo-sqlite** on every platform. On web it runs SQLite compiled to WebAssembly, which needs
   `SharedArrayBuffer`, so the dev server (`metro.config.js`) and hosting must send the
-  cross-origin isolation headers (`Cross-Origin-Opener-Policy` / `-Embedder-Policy`).
+  cross-origin isolation headers (`Cross-Origin-Opener-Policy` / `-Embedder-Policy`). The hosted
+  web version (Vercel, `vercel.json`) uses `require-corp`, which Safari supports too; it works because
+  the app loads nothing from other sites.
 - The schema version is SQLite's `user_version`. `src/db/migrations.ts` holds an append-only
   list of migrations; on start, `migrate()` runs each missing one in its own transaction
   together with the version bump. Shipped migrations are never edited, and a database newer
