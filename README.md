@@ -9,16 +9,16 @@ Keep track of what you own and where it is, then plan your rooms to scale: try f
 different arrangements and see straight away if something overlaps, blocks a door or doesn't
 fit. Everything stays on your device. There is no account, no backend and no internet needed.
 
-<!-- Live demo: add the Vercel link here once the web version is deployed. -->
+**[Try the live demo →](https://roomventory.vercel.app)** No sign-up needed: tap _Load sample home_
+to explore a furnished example home. Everything you add stays in your own browser.
 
-<!--
-Screenshots: add images to docs/screenshots/ and show them here, e.g.
+![Room planner: a living-room layout with a warning that the sofa blocks the window](docs/screenshots/planner-editor.jpg)
+
 <p>
-  <img src="docs/screenshots/planner.png" width="32%" alt="Room planner" />
-  <img src="docs/screenshots/furniture.png" width="32%" alt="Furniture list" />
-  <img src="docs/screenshots/lists.png" width="32%" alt="Lists" />
+  <img src="docs/screenshots/planner.jpg" width="32%" alt="Planner tab with rooms and layout thumbnails" />
+  <img src="docs/screenshots/furniture.jpg" width="32%" alt="Furniture list with a detail panel" />
+  <img src="docs/screenshots/lists.jpg" width="32%" alt="Lists tab with Lightbulbs, Shoes and Tech" />
 </p>
--->
 
 ## Features
 
