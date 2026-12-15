@@ -9,6 +9,7 @@ import { formatItemPlace, formatItemSize } from '@/features/items/format';
 import { FurnitureGrid } from '@/features/items/furniture-grid';
 import { ItemDetail } from '@/features/items/item-detail';
 import { RowThumbnail } from '@/features/photos/row-thumbnail';
+import { SampleHomeOffer } from '@/features/sample-home/sample-home-offer';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   Button,
@@ -46,6 +47,7 @@ export default function FurnitureScreen() {
           title="No furniture yet"
           message="Add your furniture with its measurements, so you can place it in room layouts later."
         />
+        <SampleHomeOffer onLoaded={reload} />
       </Screen>
     );
   }

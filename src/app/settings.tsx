@@ -6,6 +6,7 @@ import { BackupCard } from '@/features/backup/backup-card';
 import type { UnitSystem } from '@/domain/units';
 import { formatLength } from '@/domain/units';
 import { useSettings } from '@/features/settings/settings-context';
+import { StartOverCard } from '@/features/settings/start-over-card';
 import { AppText, Card, Screen, SegmentedControl } from '@/ui';
 
 export { ScreenErrorBoundary as ErrorBoundary } from '@/features/errors/error-boundaries';
@@ -38,6 +39,7 @@ export default function SettingsScreen() {
         </AppText>
       </Card>
       <BackupCard />
+      <StartOverCard />
       <Card>
         <AppText variant="heading">About</AppText>
         <AppText muted>All data is stored on this device. No account or internet needed.</AppText>

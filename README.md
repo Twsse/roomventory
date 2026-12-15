@@ -46,6 +46,8 @@ Screenshots: add images to docs/screenshots/ and show them here, e.g.
 
 ### Reliability
 
+- A sample home (three furnished rooms, layouts and lists) to explore the app in one tap, and a
+  "Start over" option to empty it again
 - Full backup to a JSON file, photos included, that restores on any platform
 - Friendly error screens instead of crashes
 - Light and dark mode; layouts adapt from phones to tablets and desktop browsers

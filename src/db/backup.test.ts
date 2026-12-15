@@ -5,6 +5,7 @@ import {
   backupColumns,
   BackupError,
   createBackup,
+  deleteAllData,
   parseBackup,
   restoreBackup,
   type PhotoCodec,
@@ -153,6 +154,19 @@ describe('backup', () => {
     });
     await expect(restoreBackup(db, backup, fakePhotos())).rejects.toThrow('nothing was changed');
     expect(await db.getAllAsync('SELECT name FROM rooms')).toEqual([{ name: 'Keep me' }]);
+    db.close();
+  });
+
+  it('deletes all data but keeps the settings', async () => {
+    const db = await setup();
+    await fill(db, fakePhotos());
+    await deleteAllData(db);
+    for (const table of Object.keys(backupColumns)) {
+      const { count } = (await db.getFirstAsync<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM ${table}`,
+      ))!;
+      expect([table, count]).toEqual([table, table === 'settings' ? 1 : 0]);
+    }
     db.close();
   });
 });

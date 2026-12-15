@@ -11,6 +11,7 @@ import { createRoom, listRooms, type RoomSummary } from '@/db/rooms-repository';
 import { useFocusQuery } from '@/db/use-focus-query';
 import { formatDimensions } from '@/domain/units';
 import { LayoutTile, NewLayoutTile } from '@/features/planner/layout-tiles';
+import { SampleHomeOffer } from '@/features/sample-home/sample-home-offer';
 import { useSettings } from '@/features/settings/settings-context';
 import {
   AppText,
@@ -69,11 +70,14 @@ export default function PlannerScreen() {
         onSubmit={addRoom}
       />
       {data?.rooms.length === 0 ? (
-        <EmptyState
-          icon="grid-outline"
-          title="No rooms yet"
-          message="Add a room, set its size, and plan where your furniture goes."
-        />
+        <>
+          <EmptyState
+            icon="grid-outline"
+            title="No rooms yet"
+            message="Add a room, set its size, and plan where your furniture goes."
+          />
+          <SampleHomeOffer onLoaded={reload} />
+        </>
       ) : null}
       {data?.rooms.map((room) => {
         const layouts = data.layouts.filter((layout) => layout.roomId === room.id);

@@ -295,7 +295,7 @@ export async function restoreBackup(
 
   try {
     await db.withTransactionAsync(async () => {
-      for (const name of [...tableNames].reverse()) await db.runAsync(`DELETE FROM ${name}`);
+      await deleteRows(db, tableNames);
       for (const name of tableNames) {
         for (const row of tables[name]) await insertRow(db, name, row);
       }
@@ -312,6 +312,25 @@ export async function restoreBackup(
     lists: tables.lists.length,
     photos: tables.item_photos.length + tables.list_entry_photos.length,
   };
+}
+
+/** Deletes the given tables' rows, children before the tables they point at. */
+async function deleteRows(db: Db, tables: readonly TableName[]): Promise<void> {
+  for (const name of [...tables].reverse()) await db.runAsync(`DELETE FROM ${name}`);
+}
+
+/**
+ * Deletes all rooms, layouts, furniture, lists and photo rows in one transaction, keeping
+ * the settings, so the app is back to its first-visit state. Photo files are left for the
+ * usual cleanup of unreferenced files.
+ */
+export async function deleteAllData(db: Db): Promise<void> {
+  await db.withTransactionAsync(() =>
+    deleteRows(
+      db,
+      tableNames.filter((name) => name !== 'settings'),
+    ),
+  );
 }
 
 async function insertRow(db: Db, table: TableName, row: object): Promise<void> {
