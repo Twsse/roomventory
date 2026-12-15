@@ -35,9 +35,28 @@ export function ScreenErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/**
+ * On the web the database lives in the browser's storage, which only one tab can open at a
+ * time; a second tab fails with this error from the storage API.
+ */
+export function isOpenInAnotherTab(error: Error): boolean {
+  return /createSyncAccessHandle|Access Handles cannot be created/.test(error.message);
+}
+
 /** Last resort for the whole app, e.g. when the database could not be opened. */
 export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useLogged(error);
+  if (isOpenInAnotherTab(error)) {
+    return (
+      <ErrorState
+        title="Roomventory is open in another tab"
+        message="Your data can only be open in one tab at a time. Close the other tab, then reload this one."
+        // A reload rather than `retry`: after the failed open, the tab's database worker is
+        // left unusable and only a fresh page can open the data.
+        primary={{ label: 'Reload', onPress: () => window.location.reload() }}
+      />
+    );
+  }
   return (
     <ErrorState
       title="Roomventory could not start"

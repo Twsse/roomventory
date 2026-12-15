@@ -101,6 +101,7 @@
 - [x] Web version on Vercel at https://roomventory.vercel.app: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
 - [x] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app (offered on the empty Furniture, Planner and Lists tabs)
 - [x] Start over: Settings → "Delete everything" empties the app (settings kept), so the sample home can be tried again
+- [~] Web: opening the app in a second tab shows "Roomventory is open in another tab" with a Reload button, instead of the generic start-up error
 
 ## Later ideas
 
