@@ -18,7 +18,10 @@ export function TextField({ label, hint, error, multiline, containerStyle, ...re
     <View style={[styles.root, containerStyle]}>
       {label ? <AppText variant="label">{label}</AppText> : null}
       <TextInput
-        accessibilityLabel={label}
+        // Fields without a visible label (e.g. inline inputs) fall back to their placeholder.
+        accessibilityLabel={label ?? rest.placeholder}
+        // Read after the label, so the error or hint is heard when the field is focused.
+        accessibilityHint={error ?? hint}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
         style={[
