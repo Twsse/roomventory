@@ -90,7 +90,6 @@
 - [x] Error boundary and friendly error states (app-wide and per-screen boundaries; failed loads go to the boundary; failed form saves show an alert)
 - [x] Repository tests for rooms, furniture, lists, layouts (gaps filled: missing records, rejected input, settings)
 - [x] Component tests for key forms (furniture, room, list and entry forms against an in-memory database)
-- [ ] Optional: Maestro smoke flow
 
 ## 9. Portfolio polish and documentation
 
@@ -98,7 +97,7 @@
 - [x] `docs/ARCHITECTURE.md`
 - [x] CI with GitHub Actions: typecheck, lint, format check and tests on every push; status badge in the README (requiring the check on `main` left for later)
 - [x] App icon and splash screen: a floor plan with a sofa, table and door, drawn by `scripts/generate-icons.swift`
-- [~] Accessibility pass: titles and headings announced as headings; unlabelled fields read their placeholder, and hints/errors are read on focus; the room plan sums itself up (pieces, selection, issues) and offers "Select <piece>" screen-reader actions; light-mode accent and warning darkened to pass WCAG AA contrast as text
+- [x] Accessibility pass: titles and headings announced as headings; unlabelled fields read their placeholder, and hints/errors are read on focus; the room plan sums itself up (pieces, selection, issues) and offers "Select <piece>" screen-reader actions; light-mode accent and warning darkened to pass WCAG AA contrast as text
 - [x] Web version on Vercel at https://roomventory.vercel.app: `vercel.json` (web export build, cross-origin headers for SQLite, rewrite all paths to the app), checked in Safari/iOS
 - [x] Sample home: a "Load sample home" option (rooms, layouts, furniture, lists) so first-time visitors of the hosted site see a filled-in app (offered on the empty Furniture, Planner and Lists tabs)
 - [x] Start over: Settings → "Delete everything" empties the app (settings kept), so the sample home can be tried again
