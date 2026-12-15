@@ -29,7 +29,7 @@ export const palette = {
     inputBorder: '#8F7C69',
     text: '#2B211B',
     textMuted: '#634F40',
-    primary: '#BD4B2E',
+    primary: '#A94024',
     primaryText: '#FFFFFF',
     primaryMuted: '#F8D9CB',
     /** The knob of a switch that is on: light, so it shows on the primary track in both modes. */
@@ -37,7 +37,7 @@ export const palette = {
     /** Crimson rather than orange-red, so errors stand apart from the persimmon accent. */
     danger: '#AE2335',
     /** Mustard rather than amber, for the same reason. */
-    warning: '#946C00',
+    warning: '#856100',
     /** Cards rely on their shadow in light mode, so the outline is barely there. */
     cardBorder: '#F0DCC9',
     cardShadow: '0px 1px 2px rgba(88, 52, 28, 0.08), 0px 6px 16px rgba(88, 52, 28, 0.1)',

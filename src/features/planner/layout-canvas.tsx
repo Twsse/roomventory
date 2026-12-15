@@ -248,7 +248,22 @@ export function LayoutCanvas({
   return (
     <View style={styles.root}>
       <GestureDetector gesture={gestures}>
-        <View style={styles.plan} onLayout={onLayout} accessibilityLabel="Room plan">
+        <View
+          style={styles.plan}
+          onLayout={onLayout}
+          // The drawing can't be explored by touch with a screen reader, so the plan is one
+          // element that sums it up and offers each piece as an action to select it.
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={planSummary(pieces, selectedId, warnings.length)}
+          accessibilityActions={pieces.map((piece) => ({
+            name: `piece-${piece.id}`,
+            label: `Select ${piece.label}`,
+          }))}
+          onAccessibilityAction={(event) => {
+            const id = Number(event.nativeEvent.actionName.replace('piece-', ''));
+            if (pieces.some((piece) => piece.id === id)) onSelect(id);
+          }}>
           <PlanDrawing
             room={room}
             floor={floor}
@@ -294,6 +309,14 @@ export function LayoutCanvas({
       </View>
     </View>
   );
+}
+
+function planSummary(pieces: LayoutPiece[], selectedId: number | null, problems: number): string {
+  const parts = ['Room plan', pieces.length === 1 ? '1 piece' : `${pieces.length} pieces`];
+  const selected = pieces.find((piece) => piece.id === selectedId);
+  if (selected) parts.push(`${selected.label} selected`);
+  if (problems > 0) parts.push(problems === 1 ? '1 issue' : `${problems} issues`);
+  return parts.join(', ');
 }
 
 function at(point: Point): { xMm: number; yMm: number } {
